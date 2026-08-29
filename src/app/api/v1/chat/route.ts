@@ -143,7 +143,6 @@ export async function POST(req: Request) {
         { role: "user" as const, content: message },
       ],
       tools,
-      maxSteps: 5,
     });
 
     const readable = new ReadableStream({
