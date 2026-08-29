@@ -1,0 +1,52 @@
+model Conversation {
+  id        String       @id @default(cuid())
+  userId    String       @map("user_id")
+  title     String       @default("New Chat")
+  pinned    Boolean      @default(false)
+  archived  Boolean      @default(false)
+  model     String       @default("gpt-4o-mini")
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  attachments Attachment[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, pinned])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String       @map("conversation_id")
+  role           String       // "user" | "assistant" | "system"
+  content        String       @db.LongText
+  sources        Json?
+  tokensUsed     Int          @default(0) @map("tokens_used")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments    Attachment[]
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Attachment {
+  id             String       @id @default(cuid())
+  conversationId String       @map("conversation_id")
+  messageId      String?      @map("message_id")
+  fileName       String       @map("file_name")
+  fileType       String       @map("file_type")
+  fileSize       Int          @map("file_size")
+  storagePath    String       @map("storage_path") @db.Text
+  parsedContent  String?      @map("parsed_content") @db.LongText
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message        Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId])
+  @@map("attachments")
+}

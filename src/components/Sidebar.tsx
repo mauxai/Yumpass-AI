@@ -24,7 +24,7 @@ type NavGroup = {
 };
 
 const USER_ITEMS: NavItem[] = [
-  { key: "home",          icon: "home",     labelKey: "nav.home",          label: "Home",              href: "/" },
+  { key: "home",          icon: "sparkles", labelKey: "nav.home",          label: "Assam AI Chat",     href: "/" },
   { key: "activity",      icon: "history",  labelKey: "nav.activity",      label: "Activity",          href: "/activity" },
   { key: "notifications", icon: "bell",     labelKey: "nav.notifications", label: "Notifications",     href: "/notifications" },
   { key: "billing",       icon: "credit",   labelKey: "nav.billing",       label: "Credits & billing", href: "/billing" },

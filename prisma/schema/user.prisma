@@ -19,6 +19,7 @@ model User {
   jobs             Job[]
   deviceTokens     DeviceToken[]
   notifications    Notification[]
+  conversations    Conversation[]
 
   @@index([status])
   @@index([lastActiveAt])
