@@ -16,45 +16,66 @@ export default async function ConversationPage({ params }: ConversationPageProps
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) redirect("/login");
 
-  const [user, conversations, currentConversation, languages] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId } }),
-    prisma.conversation.findMany({
-      where: { userId, archived: false },
-      orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
-      select: {
-        id: true,
-        title: true,
-        pinned: true,
-        archived: true,
-        model: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: { select: { messages: true } },
-      },
-    }),
-    prisma.conversation.findFirst({
-      where: { id: params.id, userId },
-      include: {
-        messages: {
-          orderBy: { createdAt: "asc" },
+  let user = null;
+  let conversations: any[] = [];
+  let currentConversation: any = null;
+  let languages: any[] = [];
+
+  try {
+    const results = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId } }),
+      prisma.conversation
+        ?.findMany({
+          where: { userId, archived: false },
+          orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
+          select: {
+            id: true,
+            title: true,
+            pinned: true,
+            archived: true,
+            model: true,
+            createdAt: true,
+            updatedAt: true,
+            _count: { select: { messages: true } },
+          },
+        })
+        .catch(() => []),
+      prisma.conversation
+        ?.findFirst({
+          where: { id: params.id, userId },
           include: {
-            attachments: {
-              select: {
-                id: true,
-                fileName: true,
-                fileType: true,
-                fileSize: true,
-                storagePath: true,
+            messages: {
+              orderBy: { createdAt: "asc" },
+              include: {
+                attachments: {
+                  select: {
+                    id: true,
+                    fileName: true,
+                    fileType: true,
+                    fileSize: true,
+                    storagePath: true,
+                  },
+                },
               },
             },
           },
-        },
-      },
-    }),
-    getActiveLanguages(),
-  ]);
+        })
+        .catch(() => null),
+      getActiveLanguages().catch(() => []),
+    ]);
 
-  if (!user) clearSessionAndRedirect("/login");
+    user = results[0];
+    conversations = results[1] || [];
+    currentConversation = results[2];
+    languages = results[3] || [];
+  } catch (err) {
+    console.error("[ConversationPage] Error loading data:", err);
+  }
+
+  if (!user) {
+    clearSessionAndRedirect("/login");
+    return null;
+  }
   if (!currentConversation) notFound();
 
   return (
@@ -65,23 +86,23 @@ export default async function ConversationPage({ params }: ConversationPageProps
         pinned: c.pinned,
         archived: c.archived,
         model: c.model,
-        messageCount: c._count.messages,
-        createdAt: c.createdAt.toISOString(),
-        updatedAt: c.updatedAt.toISOString(),
+        messageCount: c._count?.messages ?? 0,
+        createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : new Date().toISOString(),
+        updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : new Date().toISOString(),
       }))}
       initialConversationId={currentConversation.id}
       initialConversationTitle={currentConversation.title}
-      initialMessages={currentConversation.messages.map((m) => ({
+      initialMessages={(currentConversation.messages || []).map((m: any) => ({
         id: m.id,
         role: m.role as "user" | "assistant" | "system",
         content: m.content,
         sources: (m.sources as any) ?? null,
         attachments: m.attachments,
-        createdAt: m.createdAt.toISOString(),
+        createdAt: m.createdAt ? new Date(m.createdAt).toISOString() : new Date().toISOString(),
       }))}
       userName={user.name ?? user.email.split("@")[0]}
       userEmail={user.email}
-      credits={{ used: user.creditsUsed, total: user.creditsTotal }}
+      credits={{ used: user.creditsUsed ?? 0, total: user.creditsTotal ?? 10 }}
       role="user"
       activeLanguages={languages}
     />

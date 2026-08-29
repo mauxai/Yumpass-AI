@@ -237,6 +237,12 @@ export function ChatInterface({
                     m.id === assistantMsgId ? { ...m, content: streamText } : m,
                   ),
                 );
+              } else if (data.type === "sources") {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantMsgId ? { ...m, sources: data.citations } : m,
+                  ),
+                );
               } else if (data.type === "done") {
                 if (data.creditsRemaining !== undefined) {
                   setUserCredits((prev) => ({

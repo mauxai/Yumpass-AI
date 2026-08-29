@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import OpenAI from "openai";
+import { streamText } from "ai";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-helpers";
-import { unauthorized, forbidden, badRequest, handleApiError } from "@/lib/utils/error-handler";
+import { unauthorized, badRequest, handleApiError } from "@/lib/utils/error-handler";
 import { buildAssamAiSystemPrompt } from "@/lib/assam-ai-prompt";
-import { resolveActiveModel } from "@/lib/ai-engine/resolve-model";
+import { buildConversationContext } from "@/lib/ai-engine/chat/context-memory";
+import { getChatTools } from "@/lib/ai-engine/chat/tools/registry";
+import { resolveChatModel } from "@/lib/ai-engine/chat/provider-router";
+import { checkUserQuota, recordChatUsage } from "@/lib/ai-engine/chat/usage-tracker";
+import { formatSSEEvent, getSSEHeaders } from "@/lib/ai-engine/chat/sse-stream";
 
 export const dynamic = "force-dynamic";
 
@@ -22,18 +26,12 @@ export async function POST(req: Request) {
     const userId = await requireUserId(req);
     if (!userId) return unauthorized();
 
-    // 1. Quota verification
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, name: true, creditsUsed: true, creditsTotal: true },
-    });
-
-    if (!user) return unauthorized();
-
-    if (user.creditsUsed >= user.creditsTotal) {
+    // 1. Quota & User verification
+    const quota = await checkUserQuota(userId);
+    if (!quota.allowed || !quota.user) {
       return NextResponse.json(
         {
-          error: "Credit quota exhausted. Please upgrade your plan or recharge credits to continue.",
+          error: quota.error || "Credit quota exhausted. Please upgrade your plan to continue.",
           code: "QUOTA_EXHAUSTED",
         },
         { status: 402 },
@@ -46,7 +44,12 @@ export async function POST(req: Request) {
       return badRequest("Invalid chat payload.");
     }
 
-    const { message, model = "gpt-4o-mini", language = "en", attachmentIds = [] } = parsed.data;
+    const {
+      message,
+      model: requestedModel = "gpt-4o-mini",
+      language = "en",
+      attachmentIds = [],
+    } = parsed.data;
 
     // 2. Ensure or create conversation
     let conversationId = parsed.data.conversationId;
@@ -66,44 +69,25 @@ export async function POST(req: Request) {
         data: {
           userId,
           title: message.slice(0, 40),
-          model,
+          model: requestedModel,
         },
       });
       conversationId = newConv.id;
       isNewConversation = true;
     }
 
-    // 3. Load attachment text if any
-    let documentContext = "";
-    if (attachmentIds.length > 0) {
-      const attachments = await prisma.attachment.findMany({
-        where: {
-          id: { in: attachmentIds },
-          conversationId,
-        },
-        select: { fileName: true, parsedContent: true },
-      });
-
-      const docSnippets = attachments
-        .filter((a) => a.parsedContent && a.parsedContent.trim().length > 0)
-        .map((a) => `[File: ${a.fileName}]\n${a.parsedContent}`);
-
-      if (docSnippets.length > 0) {
-        documentContext = docSnippets.join("\n\n---\n\n");
-      }
-    }
-
-    // 4. Save User Message to database
+    // 3. Save User Message to database
     const userMessage = await prisma.message.create({
       data: {
         conversationId,
         role: "user",
         content: message,
-        attachments: attachmentIds.length > 0
-          ? {
-              connect: attachmentIds.map((id) => ({ id })),
-            }
-          : undefined,
+        attachments:
+          attachmentIds.length > 0
+            ? {
+                connect: attachmentIds.map((id) => ({ id })),
+              }
+            : undefined,
       },
     });
 
@@ -115,136 +99,157 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Load sliding window history (last 10 previous messages)
-    const history = await prisma.message.findMany({
-      where: {
-        conversationId,
-        id: { not: userMessage.id },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: { role: true, content: true },
+    // 4. Load sliding window history and document context
+    const { historyMessages, documentContext } = await buildConversationContext({
+      conversationId,
+      currentUserMessageId: userMessage.id,
+      attachmentIds,
+      maxHistoryTokens: 3500,
     });
 
-    const orderedHistory = history.reverse();
-
-    // 6. Build system prompt & messages array
+    // 5. Build system prompt
     const systemPrompt = buildAssamAiSystemPrompt({
       language,
+      userPrompt: message,
       documentContext,
-      userName: user.name ?? undefined,
+      userName: quota.user.name ?? undefined,
     });
 
-    const llmMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...orderedHistory.map((h) => ({
-        role: (h.role === "assistant" ? "assistant" : "user") as "assistant" | "user",
-        content: h.content,
-      })),
-      { role: "user", content: message },
-    ];
+    // 6. Resolve Model & Provider
+    const resolvedModel = await resolveChatModel(requestedModel);
 
-    // 7. Resolve API Key & Model
-    let apiKey = process.env.OPENAI_API_KEY;
-    try {
-      const active = await resolveActiveModel();
-      if (active.credentials?.apiKey) {
-        apiKey = active.credentials.apiKey;
-      }
-    } catch {
-      // Fall back to environment variable
-    }
-
-    if (!apiKey) {
-      // Return a simulated graceful response if no key configured in dev/test
+    // Fallback: If no external LLM API key configured, use simulated mock streamer
+    if (!resolvedModel) {
       return createMockStreamResponse({
         conversationId,
         userMessageId: userMessage.id,
         userPrompt: message,
         language,
         userId,
+        initialCredits: quota.user.remainingCredits,
       });
     }
 
-    const openai = new OpenAI({ apiKey });
-
-    // 8. Create streaming response
-    const stream = await openai.chat.completions.create({
-      model: model || "gpt-4o-mini",
-      messages: llmMessages,
-      stream: true,
-      temperature: 0.7,
+    // 7. Initialize streaming pipeline via Vercel AI SDK
+    const tools = getChatTools();
+    const result = streamText({
+      model: resolvedModel.model,
+      system: systemPrompt,
+      messages: [
+        ...historyMessages.map((h) => ({
+          role: h.role,
+          content: h.content,
+        })),
+        { role: "user" as const, content: message },
+      ],
+      tools,
+      maxSteps: 5,
     });
-
-    const encoder = new TextEncoder();
-    let fullResponseText = "";
 
     const readable = new ReadableStream({
       async start(controller) {
-        // Send conversation initialization metadata
+        // Send initial metadata
         controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({
-              type: "meta",
-              conversationId,
-              isNewConversation,
-              userMessageId: userMessage.id,
-            })}\n\n`,
-          ),
+          formatSSEEvent({
+            type: "meta",
+            conversationId: conversationId!,
+            isNewConversation,
+            userMessageId: userMessage.id,
+          }),
         );
 
+        let fullResponseText = "";
+        const citationsList: Array<{ title: string; url: string; snippet?: string }> = [];
+
         try {
-          for await (const chunk of stream) {
-            const content = chunk.choices[0]?.delta?.content || "";
-            if (content) {
-              fullResponseText += content;
+          for await (const part of result.fullStream) {
+            if (part.type === "text-delta") {
+              const textChunk = part.textDelta;
+              if (textChunk) {
+                fullResponseText += textChunk;
+                controller.enqueue(
+                  formatSSEEvent({
+                    type: "token",
+                    text: textChunk,
+                  }),
+                );
+              }
+            } else if (part.type === "tool-call") {
               controller.enqueue(
-                encoder.encode(
-                  `data: ${JSON.stringify({ type: "token", text: content })}\n\n`,
-                ),
+                formatSSEEvent({
+                  type: "tool_start",
+                  toolName: part.toolName,
+                  input: part.args as Record<string, unknown>,
+                }),
               );
+            } else if (part.type === "tool-result") {
+              const toolOutput = part.result as any;
+              controller.enqueue(
+                formatSSEEvent({
+                  type: "tool_end",
+                  toolName: part.toolName,
+                  summary: toolOutput?.found ? "Retrieved verified information" : undefined,
+                  output: toolOutput,
+                }),
+              );
+
+              if (Array.isArray(toolOutput?.citations)) {
+                for (const c of toolOutput.citations) {
+                  if (c.url && !citationsList.some((existing) => existing.url === c.url)) {
+                    citationsList.push(c);
+                  }
+                }
+                controller.enqueue(
+                  formatSSEEvent({
+                    type: "sources",
+                    citations: citationsList,
+                  }),
+                );
+              }
             }
           }
 
-          // 9. Save assistant response to DB & deduct credit
+          // 8. Extract token usage
+          const usage = await result.usage;
+          const tokensUsed = usage?.totalTokens || Math.ceil(fullResponseText.length / 3.8);
+
+          // 9. Save assistant response to DB
           const assistantMessage = await prisma.message.create({
             data: {
-              conversationId,
+              conversationId: conversationId!,
               role: "assistant",
               content: fullResponseText,
-              tokensUsed: Math.ceil(fullResponseText.length / 4),
+              tokensUsed,
+              sources: citationsList.length > 0 ? (citationsList as any) : undefined,
             },
           });
 
-          await prisma.user.update({
-            where: { id: userId },
-            data: {
-              creditsUsed: { increment: 1 },
-              lastActiveAt: new Date(),
-            },
-          });
-
-          await prisma.conversation.update({
-            where: { id: conversationId },
-            data: { updatedAt: new Date() },
+          // 10. Record usage and credit accounting
+          const { creditsRemaining } = await recordChatUsage({
+            userId,
+            assistantMessageId: assistantMessage.id,
+            conversationId: conversationId!,
+            tokensUsed,
+            citations: citationsList,
+            creditsDeduction: 1,
           });
 
           controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({
-                type: "done",
-                messageId: assistantMessage.id,
-                conversationId,
-                creditsRemaining: Math.max(0, user.creditsTotal - user.creditsUsed - 1),
-              })}\n\n`,
-            ),
+            formatSSEEvent({
+              type: "done",
+              messageId: assistantMessage.id,
+              conversationId: conversationId!,
+              tokensUsed,
+              creditsRemaining,
+            }),
           );
         } catch (err: unknown) {
           const errorMessage = err instanceof Error ? err.message : "Stream interrupted";
           controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ type: "error", error: errorMessage })}\n\n`,
-            ),
+            formatSSEEvent({
+              type: "error",
+              error: errorMessage,
+            }),
           );
         } finally {
           controller.close();
@@ -253,12 +258,7 @@ export async function POST(req: Request) {
     });
 
     return new Response(readable, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache, no-transform",
-        Connection: "keep-alive",
-        "X-Accel-Buffering": "no",
-      },
+      headers: getSSEHeaders(),
     });
   } catch (err) {
     return handleApiError(err);
@@ -274,68 +274,80 @@ function createMockStreamResponse(params: {
   userPrompt: string;
   language: string;
   userId: string;
+  initialCredits: number;
 }) {
-  const encoder = new TextEncoder();
   const sampleReply =
     params.language === "as"
-      ? `নমস্কাৰ! আপোনাৰ প্ৰশ্নৰ বাবে ধন্যবাদ। মই **Assam AI (Powered by Yumpass)**।\n\nআপোনাৰ প্ৰশ্ন "${params.userPrompt}" সম্পৰ্কে মই আপোনাক সহায় কৰিবলৈ সাজু। অসমৰ চৰকাৰী সেৱা ( যেনে **Sewa Setu**, **মিছন বসুন্ধৰা**), পর্যটন, শিক্ষা অথবা স্থানীয় ব্যৱসায়িক সাহায্যৰ বাবে যিকোনো সময়তে সোধক।\n\n*আপুনি কিবা নিৰ্দিষ্ট তথ্য জানিব বিচাৰে নেকি?*`
+      ? `নমস্কাৰ! আপোনাৰ প্ৰশ্নৰ বাবে ধন্যবাদ। মই **Assam AI (Powered by Yumpass)**।\n\nআপোনাৰ প্ৰশ্ন "${params.userPrompt}" সম্পৰ্কে মই আপোনাক সহায় কৰিবলৈ সাজু। অসমৰ চৰকাৰী সেৱা (যেনে **Sewa Setu**, **মিছন বসুন্ধৰা**), পর্যটন, শিক্ষা অথবা স্থানীয় ব্যৱসায়িক সাহায্যৰ বাবে যিকোনো সময়তে সোধক।\n\n*আপুনি কিবা নিৰ্দিষ্ট তথ্য জানিব বিচাৰে নেকি?*`
       : `Namaskar! Thank you for reaching out to **Assam AI (Powered by Yumpass)**.\n\nRegarding your query about **"${params.userPrompt}"**:\n\n1. **Official Assam Portals**: For government documentation and certificates, you can explore **Sewa Setu Assam** (\`sewasetu.assam.gov.in\`) or Mission Basundhara for land services.\n2. **Tourism & Exploration**: If you are planning a trip across Kaziranga, Majuli, or Kamakhya, I can assist you with custom itineraries, best travel seasons, and safari zone bookings.\n3. **Assam Support**: Feel free to ask in English, Assamese (অসমীয়া), or Hindi anytime.\n\n*How else may I assist you today?*`;
+
+  const citations = [
+    { title: "Sewa Setu Assam Official Portal", url: "https://sewasetu.assam.gov.in" },
+    { title: "Assam Tourism Official Portal", url: "https://tourism.assam.gov.in" },
+  ];
 
   const readable = new ReadableStream({
     async start(controller) {
       controller.enqueue(
-        encoder.encode(
-          `data: ${JSON.stringify({
-            type: "meta",
-            conversationId: params.conversationId,
-            isNewConversation: false,
-            userMessageId: params.userMessageId,
-          })}\n\n`,
-        ),
+        formatSSEEvent({
+          type: "meta",
+          conversationId: params.conversationId,
+          isNewConversation: false,
+          userMessageId: params.userMessageId,
+        }),
       );
 
       const words = sampleReply.split(" ");
       for (const word of words) {
-        await new Promise((r) => setTimeout(r, 40));
+        await new Promise((r) => setTimeout(r, 35));
         controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({ type: "token", text: word + " " })}\n\n`,
-          ),
+          formatSSEEvent({
+            type: "token",
+            text: word + " ",
+          }),
         );
       }
+
+      controller.enqueue(
+        formatSSEEvent({
+          type: "sources",
+          citations,
+        }),
+      );
 
       const assistantMessage = await prisma.message.create({
         data: {
           conversationId: params.conversationId,
           role: "assistant",
           content: sampleReply,
-          tokensUsed: 10,
+          tokensUsed: 15,
+          sources: citations as any,
         },
       });
 
-      await prisma.user.update({
-        where: { id: params.userId },
-        data: { creditsUsed: { increment: 1 } },
+      const { creditsRemaining } = await recordChatUsage({
+        userId: params.userId,
+        assistantMessageId: assistantMessage.id,
+        conversationId: params.conversationId,
+        tokensUsed: 15,
+        citations,
+        creditsDeduction: 1,
       });
 
       controller.enqueue(
-        encoder.encode(
-          `data: ${JSON.stringify({
-            type: "done",
-            messageId: assistantMessage.id,
-            conversationId: params.conversationId,
-          })}\n\n`,
-        ),
+        formatSSEEvent({
+          type: "done",
+          messageId: assistantMessage.id,
+          conversationId: params.conversationId,
+          tokensUsed: 15,
+          creditsRemaining,
+        }),
       );
       controller.close();
     },
   });
 
   return new Response(readable, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-    },
+    headers: getSSEHeaders(),
   });
 }
