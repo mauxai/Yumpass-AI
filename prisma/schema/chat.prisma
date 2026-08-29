@@ -1,12 +1,14 @@
 model Conversation {
-  id        String       @id @default(cuid())
-  userId    String       @map("user_id")
-  title     String       @default("New Chat")
-  pinned    Boolean      @default(false)
-  archived  Boolean      @default(false)
-  model     String       @default("gpt-4o-mini")
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  id          String       @id @default(cuid())
+  userId      String       @map("user_id")
+  title       String       @default("New Chat")
+  pinned      Boolean      @default(false)
+  archived    Boolean      @default(false)
+  model       String       @default("gpt-4o-mini")
+  language    String       @default("en") // "as" | "en" | "hi" | "bn"
+  totalTokens Int          @default(0) @map("total_tokens")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages    Message[]
@@ -20,9 +22,10 @@ model Conversation {
 model Message {
   id             String       @id @default(cuid())
   conversationId String       @map("conversation_id")
-  role           String       // "user" | "assistant" | "system"
+  role           String       // "user" | "assistant" | "system" | "tool"
   content        String       @db.LongText
   sources        Json?
+  toolCalls      Json?        @map("tool_calls")
   tokensUsed     Int          @default(0) @map("tokens_used")
   createdAt      DateTime     @default(now()) @map("created_at")
 
@@ -34,18 +37,18 @@ model Message {
 }
 
 model Attachment {
-  id             String       @id @default(cuid())
-  conversationId String       @map("conversation_id")
-  messageId      String?      @map("message_id")
-  fileName       String       @map("file_name")
-  fileType       String       @map("file_type")
-  fileSize       Int          @map("file_size")
-  storagePath    String       @map("storage_path") @db.Text
-  parsedContent  String?      @map("parsed_content") @db.LongText
-  createdAt      DateTime     @default(now()) @map("created_at")
+  id             String        @id @default(cuid())
+  conversationId String?       @map("conversation_id")
+  messageId      String?       @map("message_id")
+  fileName       String        @map("file_name")
+  fileType       String        @map("file_type")
+  fileSize       Int           @map("file_size")
+  storagePath    String        @map("storage_path") @db.Text
+  parsedContent  String?       @map("parsed_content") @db.LongText
+  createdAt      DateTime      @default(now()) @map("created_at")
 
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  message        Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message        Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
 
   @@index([conversationId])
   @@map("attachments")

@@ -18,7 +18,13 @@ export interface RecordUsageParams {
   assistantMessageId: string;
   conversationId: string;
   tokensUsed: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  modelUsed?: string;
+  executionMs?: number;
+  ipAddress?: string;
   citations?: Array<{ title: string; url: string; snippet?: string }>;
+  toolCalls?: any;
   creditsDeduction?: number;
 }
 
@@ -74,37 +80,65 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
     assistantMessageId,
     conversationId,
     tokensUsed,
+    inputTokens = 0,
+    outputTokens = 0,
+    modelUsed,
+    executionMs,
+    ipAddress,
     citations = [],
+    toolCalls,
     creditsDeduction = 1,
   } = params;
 
-  // 1. Update assistant message with tokens used and sources
-  await prisma.message.update({
-    where: { id: assistantMessageId },
-    data: {
-      tokensUsed,
-      sources: citations.length > 0 ? (citations as any) : undefined,
-    },
-  });
+  const [_, updatedUser] = await prisma.$transaction([
+    // 1. Update assistant message with tokens used, sources, and tool calls
+    prisma.message.update({
+      where: { id: assistantMessageId },
+      data: {
+        tokensUsed,
+        sources: citations.length > 0 ? (citations as any) : undefined,
+        toolCalls: toolCalls ? (toolCalls as any) : undefined,
+      },
+    }),
 
-  // 2. Deduct user credits atomically
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      creditsUsed: { increment: creditsDeduction },
-      lastActiveAt: new Date(),
-    },
-    select: {
-      creditsUsed: true,
-      creditsTotal: true,
-    },
-  });
+    // 2. Deduct user credits atomically
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        creditsUsed: { increment: creditsDeduction },
+        lastActiveAt: new Date(),
+      },
+      select: {
+        creditsUsed: true,
+        creditsTotal: true,
+      },
+    }),
 
-  // 3. Touch conversation timestamp
-  await prisma.conversation.update({
-    where: { id: conversationId },
-    data: { updatedAt: new Date() },
-  });
+    // 3. Update conversation timestamp & total tokens
+    prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        totalTokens: { increment: tokensUsed },
+        updatedAt: new Date(),
+      },
+    }),
+
+    // 4. Create granular usage log
+    prisma.userUsageLog.create({
+      data: {
+        userId,
+        actionType: "chat",
+        modelUsed,
+        inputTokens: inputTokens || Math.round(tokensUsed * 0.4),
+        outputTokens: outputTokens || Math.round(tokensUsed * 0.6),
+        totalTokens: tokensUsed,
+        creditsDeducted: creditsDeduction,
+        executionMs,
+        ipAddress,
+        conversationId,
+      },
+    }),
+  ]);
 
   const creditsRemaining = Math.max(0, updatedUser.creditsTotal - updatedUser.creditsUsed);
   return { creditsRemaining };

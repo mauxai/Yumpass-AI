@@ -20,6 +20,7 @@ model User {
   deviceTokens     DeviceToken[]
   notifications    Notification[]
   conversations    Conversation[]
+  usageLogs        UserUsageLog[]
 
   @@index([status])
   @@index([lastActiveAt])

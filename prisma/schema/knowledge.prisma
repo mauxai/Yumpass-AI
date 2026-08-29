@@ -1,0 +1,23 @@
+model KnowledgeDocument {
+  id           String    @id @default(cuid())
+  title        String
+  slug         String    @unique
+  category     String    // "gov_services" | "schemes" | "tourism" | "education" | "business" | "agriculture" | "culture"
+  language     String    @default("as") // "as" | "en" | "hi" | "bn"
+  description  String?   @db.Text
+  sourceUrl    String?   @map("source_url") @db.Text
+  sourceName   String?   @map("source_name") // e.g. "Sewa Setu Assam"
+  isVerified   Boolean   @default(true) @map("is_verified")
+  
+  // External Vector DB Sync State
+  vectorStatus String    @default("pending") @map("vector_status") // "pending" | "indexed" | "failed"
+  vectorCount  Int       @default(0) @map("vector_count")          // Number of chunk vectors in external Vector DB
+  rawContent   String?   @map("raw_content") @db.LongText          // Master source text/markdown
+  
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([category, language])
+  @@index([isVerified])
+  @@map("knowledge_documents")
+}

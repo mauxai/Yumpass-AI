@@ -1,0 +1,23 @@
+model UserUsageLog {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  actionType      String   @map("action_type") // "chat" | "rag_query" | "doc_ocr" | "video_gen" | "video_edit"
+  modelUsed       String?  @map("model_used")
+  inputTokens     Int      @default(0) @map("input_tokens")
+  outputTokens    Int      @default(0) @map("output_tokens")
+  totalTokens     Int      @default(0) @map("total_tokens")
+  creditsDeducted Int      @default(0) @map("credits_deducted")
+  executionMs     Int?     @map("execution_ms")
+  ipAddress       String?  @map("ip_address")
+
+  conversationId  String?  @map("conversation_id")
+  jobId           String?  @map("job_id")
+
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([actionType, createdAt])
+  @@map("user_usage_logs")
+}

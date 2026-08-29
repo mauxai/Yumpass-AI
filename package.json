@@ -23,6 +23,7 @@
     "postinstall": "prisma generate"
   },
   "prisma": {
+    "schema": "prisma/schema",
     "seed": "tsx prisma/seeds/installation.seed.ts"
   },
   "dependencies": {
