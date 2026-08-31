@@ -14,6 +14,8 @@ import {
   FileText,
   ExternalLink,
   Code2,
+  Globe,
+  Search,
 } from "lucide-react";
 
 export interface MessageAttachment {
@@ -28,10 +30,12 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
-  sources?: Array<{ title: string; url: string }> | null;
+  sources?: Array<{ title: string; url: string; domain?: string; snippet?: string }> | null;
   attachments?: MessageAttachment[];
   createdAt?: string;
   isStreaming?: boolean;
+  isSearching?: boolean;
+  searchQuery?: string;
 }
 
 interface ChatMessageItemProps {
@@ -141,6 +145,16 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
             </div>
           )}
 
+          {/* Live Web Search In-Progress Indicator */}
+          {message.isSearching && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-accent/10 border border-accent/30 text-xs text-accent animate-pulse mb-2">
+              <Search className="w-3.5 h-3.5 animate-spin" />
+              <span>
+                Searching live web{message.searchQuery ? `: "${message.searchQuery}"` : "..."}
+              </span>
+            </div>
+          )}
+
           {/* Message Markdown Body */}
           <div className="prose prose-invert prose-sm max-w-none text-fg-0 leading-relaxed break-words">
             <ReactMarkdown
@@ -213,7 +227,7 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent hover:underline inline-flex items-center gap-0.5"
+                      className="text-accent hover:underline inline-flex items-center gap-0.5 font-medium"
                     >
                       {children}
                       <ExternalLink className="w-3 h-3 inline ml-0.5" />
@@ -226,30 +240,49 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
             </ReactMarkdown>
 
             {/* Streaming Animated Blinking Indicator */}
-            {message.isStreaming && (
+            {message.isStreaming && !message.isSearching && (
               <span className="inline-block w-2 h-4 ml-1 bg-accent animate-pulse align-middle" />
             )}
           </div>
 
-          {/* Source Citations */}
+          {/* Verified Source Citations Pill Section */}
           {message.sources && message.sources.length > 0 && (
-            <div className="pt-2">
-              <div className="text-[11px] font-semibold text-fg-3 uppercase tracking-wider mb-1.5">
-                Sources & Verified Portals
+            <div className="pt-3 mt-2 border-t border-line-2/40">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-3 uppercase tracking-wider mb-2">
+                <Globe className="w-3 h-3 text-accent" />
+                <span>Verified Sources & Portals</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {message.sources.map((src, i) => (
-                  <a
-                    key={i}
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bg-2 border border-line-2 text-xs text-accent hover:border-accent/40 transition-colors"
-                  >
-                    <span>{src.title}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                ))}
+                {message.sources.map((src, i) => {
+                  let displayDomain = src.domain;
+                  if (!displayDomain && src.url) {
+                    try {
+                      displayDomain = new URL(src.url).hostname.replace(/^www\./, "");
+                    } catch {
+                      displayDomain = "web";
+                    }
+                  }
+
+                  return (
+                    <a
+                      key={i}
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={src.snippet || src.title}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-bg-2/80 hover:bg-bg-2 border border-line-2 hover:border-accent/50 text-xs text-fg-1 hover:text-accent transition-all shadow-sm group/source"
+                    >
+                      <Globe className="w-3 h-3 text-accent/80 group-hover/source:text-accent shrink-0" />
+                      <span className="font-medium truncate max-w-[220px]">{src.title}</span>
+                      {displayDomain && (
+                        <span className="text-[10px] text-fg-3 px-1 py-0.2 rounded bg-bg-1 border border-line-2">
+                          {displayDomain}
+                        </span>
+                      )}
+                      <ExternalLink className="w-3 h-3 opacity-60 group-hover/source:opacity-100" />
+                    </a>
+                  );
+                })}
               </div>
             </div>
           )}

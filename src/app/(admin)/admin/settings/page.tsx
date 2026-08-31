@@ -4,11 +4,12 @@ import { getSettingsByCategory } from "@/lib/settings";
 import { SettingsTabs } from "./SettingsTabs";
 import { GeneralForm } from "./GeneralForm";
 import { StorageForm } from "./StorageForm";
+import { WebSearchForm } from "./WebSearchForm";
 import { SettingsPageHeading } from "./SettingsPageHeading";
 
 export const dynamic = "force-dynamic";
 
-const VALID_TABS = ["general", "storage"] as const;
+const VALID_TABS = ["general", "search", "storage"] as const;
 type Tab = (typeof VALID_TABS)[number];
 
 export default async function AdminSettingsPage({
@@ -24,12 +25,14 @@ export default async function AdminSettingsPage({
     ? (raw as Tab)
     : "general";
 
-  const [generalRows, storageRows] = await Promise.all([
+  const [generalRows, storageRows, aiRows] = await Promise.all([
     getSettingsByCategory("general"),
     getSettingsByCategory("storage"),
+    getSettingsByCategory("ai"),
   ]);
   const general = Object.fromEntries(generalRows.map((r) => [r.key, r.value]));
   const storage = Object.fromEntries(storageRows.map((r) => [r.key, r.value]));
+  const ai = Object.fromEntries(aiRows.map((r) => [r.key, r.value]));
 
   return (
     <div className="max-w-[1100px] mx-auto p-4 sm:p-6 lg:p-10">
@@ -44,6 +47,14 @@ export default async function AdminSettingsPage({
                 country: general["general.country"] ?? "US",
                 timezone: general["general.timezone"] ?? "UTC",
                 currency: general["general.currency"] ?? "USD",
+              }}
+            />
+          )}
+          {tab === "search" && (
+            <WebSearchForm
+              initial={{
+                tavilyApiKey: ai["ai.tavily_api_key"] ?? "",
+                webSearchEnabled: ai["ai.web_search_enabled"] !== "false",
               }}
             />
           )}

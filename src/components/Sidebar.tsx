@@ -55,6 +55,7 @@ const ADMIN_SECTIONS: NavSection[] = [
   {
     label: "Content & AI", labelKey: "adminNav.contentAi",
     items: [
+      { key: "admin-knowledge", icon: "sparkles", label: "Knowledge Base", labelKey: "adminNav.knowledge", href: "/admin/knowledge" },
       { key: "admin-models",    icon: "cpu",      label: "AI Models",  labelKey: "adminNav.aiModels",   href: "/admin/models" },
       { key: "admin-prompts",   icon: "wand",     label: "Suggestion", labelKey: "adminNav.prompts",    href: "/admin/prompts" },
       { key: "admin-effects",   icon: "sparkles", label: "Effects",    labelKey: "adminNav.effects",    href: "/admin/effects" },

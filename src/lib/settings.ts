@@ -1,10 +1,12 @@
-import { cache } from "react";
+import * as React from "react";
 import { prisma } from "@/lib/prisma";
 
 export type SettingRow = { key: string; value: string; category: string };
 
-/** Fetch all settings in one query. Cached per request. */
-export const getAllSettings = cache(async (): Promise<SettingRow[]> => {
+const reactCache = typeof (React as any).cache === "function" ? (React as any).cache : <T extends (...args: any[]) => any>(fn: T): T => fn;
+
+/** Fetch all settings in one query. Cached per request in React Server Components. */
+export const getAllSettings = reactCache(async (): Promise<SettingRow[]> => {
   return prisma.setting.findMany({
     select: { key: true, value: true, category: true },
   });
@@ -13,19 +15,19 @@ export const getAllSettings = cache(async (): Promise<SettingRow[]> => {
 /** Map of key → value across every category. */
 export async function getSettingsMap(): Promise<Record<string, string>> {
   const rows = await getAllSettings();
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return Object.fromEntries(rows.map((r: SettingRow) => [r.key, r.value]));
 }
 
 /** Only the rows for one tab (category). */
 export async function getSettingsByCategory(category: string): Promise<SettingRow[]> {
   const rows = await getAllSettings();
-  return rows.filter((r) => r.category === category);
+  return rows.filter((r: SettingRow) => r.category === category);
 }
 
 /** Single value lookup with fallback. */
 export async function getSetting(key: string, fallback = ""): Promise<string> {
   const rows = await getAllSettings();
-  return rows.find((r) => r.key === key)?.value ?? fallback;
+  return rows.find((r: SettingRow) => r.key === key)?.value ?? fallback;
 }
 
 /**

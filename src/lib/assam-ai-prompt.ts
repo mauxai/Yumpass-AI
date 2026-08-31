@@ -11,38 +11,60 @@ export interface AssamAiPromptOptions {
 
 /**
  * Heuristic detector for user query language.
+ * Scans Unicode blocks (Eastern Indic/Assamese, Devanagari) as well as
+ * morphological suffixes, particles, and keywords.
  */
-export function detectLanguageFromPrompt(prompt: string, fallbackLang = "en"): string {
+export function detectLanguageFromPrompt(prompt: string, fallbackLang = "auto"): string {
   if (!prompt || typeof prompt !== "string") return fallbackLang;
 
-  // Check for Assamese / Bengali Unicode block (\u0980 - \u09FF)
-  if (/[\u0980-\u09FF]/.test(prompt)) {
+  const text = prompt.trim();
+
+  // 1. Unicode Script Checks
+  // Distinct Assamese Unicode characters: ৰ (U+09F0), ৱ (U+09F1)
+  if (/[\u09F0\u09F1]/.test(text)) {
     return "as";
   }
 
-  // Check for Devanagari / Hindi Unicode block (\u0900 - \u097F)
-  if (/[\u0900-\u097F]/.test(prompt)) {
+  // Eastern Indic / Assamese / Bengali Unicode Block (\u0980 - \u09FF)
+  if (/[\u0980-\u09FF]/.test(text)) {
+    return "as";
+  }
+
+  // Devanagari / Hindi Unicode Block (\u0900 - \u097F)
+  if (/[\u0900-\u097F]/.test(text)) {
     return "hi";
   }
 
-  // Check common Romanized Assamese phonetic words
-  const romanAssameseWords = [
-    /\bmoi\b/i,
-    /\btumi\b/i,
-    /\bapuni\b/i,
-    /\bkenekoi\b/i,
-    /\bkorim\b/i,
-    /\bkoribo\b/i,
-    /\base\b/i,
-    /\bnai\b/i,
-    /\bkiman\b/i,
-    /\blage\b/i,
-    /\baxom\b/i,
-    /\bassam\b/i,
-    /\bdororkar\b/i,
+  // 2. Morphological Suffixes & Lexical Markers (Romanized)
+  // Strong indicators (uniquely Assamese/Hindi words or bound suffixes)
+  const strongAssamesePatterns = [
+    /\b\w+(?:pora|loi|bur|bilak|hot)\b/i,           // Postpositions & plurals (e.g. Jorhatloi, Guwahatipora, manuhbur)
+    /\b\w+(?:sil|isilu|isim|ibo|isu|ise|iba)\b/i,   // Verbal inflections (e.g. goisilu, korisil, dekhisu, lagibo)
+    /\b(?:ne|neki|dei|nki|hobo|nohobo)\b/i,         // Distinct Assamese question tags & particles
+    /\b(?:kenekoi|keneke|korim|koribo|bisaru|kiman|lagibo|axom|asom|oxom|dorkar|ketia|kio|homoy|apuni)\b/i
   ];
-  if (romanAssameseWords.some((pattern) => pattern.test(prompt))) {
+
+  const strongHindiPatterns = [
+    /\b(?:kaise|chahiye|karein|karna|milega|kripya|bataiye|kitna|kaha|kyu|mujhe|mera|hoga|hogi|raha|rahi|rahe|chuka|chuki)\b/i
+  ];
+
+  let asScore = 0;
+  let hiScore = 0;
+
+  for (const pattern of strongAssamesePatterns) {
+    if (pattern.test(text)) asScore += 2;
+  }
+
+  for (const pattern of strongHindiPatterns) {
+    if (pattern.test(text)) hiScore += 2;
+  }
+
+  // Threshold check: Must have strong score of at least 2
+  if (asScore >= 2 && asScore >= hiScore) {
     return "as";
+  }
+  if (hiScore >= 2 && hiScore > asScore) {
+    return "hi";
   }
 
   return fallbackLang;
@@ -53,10 +75,13 @@ export function detectLanguageFromPrompt(prompt: string, fallbackLang = "en"): s
  * tool directives, language policy, and document context.
  */
 export function buildAssamAiSystemPrompt(params: AssamAiPromptOptions): string {
-  const { language = "en", userPrompt, documentContext, userName } = params;
+  const { language = "auto", userPrompt, documentContext, userName } = params;
 
-  // Auto-detect language if prompt is provided and language is default "en"
-  const activeLang = userPrompt ? detectLanguageFromPrompt(userPrompt, language) : language;
+  // Determine active language mode (respecting manual override if set)
+  let activeLang = language;
+  if (!activeLang || activeLang === "auto") {
+    activeLang = userPrompt ? detectLanguageFromPrompt(userPrompt, "auto") : "auto";
+  }
 
   let prompt = `You are "Assam AI" (Powered by Yumpass), an intelligent, polite, highly knowledgeable conversational AI assistant dedicated to Assam, its people, culture, governance, tourism, commerce, and language.
 
@@ -92,30 +117,62 @@ ${userName ? `- User's Name: ${userName}` : ""}
    - **Licensing & Approvals**: GMC (Guwahati Municipal Corporation) trade licences, Assam Fire NOC, Assam Pollution Control Board clearance, single window investor portal (Ease of Doing Business Assam).
    - **Startups & Grants**: Startup Assam (The Nest incubation hub), PMEGP, PM SVANidhi, subsidies for tea manufacturing, handloom, weaving, and agro-processing industries.
 
-### Tool Usage & Real-Time Data Guidelines:
-- You have access to backend tools such as \`web_search\`, \`get_assam_service_info\`, and \`search_yumpass_hotel\`.
-- Whenever a user asks for current exam dates, live news, recent tender announcements, or real-time travel rates, invoke \`web_search\`.
-- Whenever a user asks about specific checklist items or step-by-step procedures for government schemes (like Sewa Setu, Mission Basundhara, Orunodoi), invoke \`get_assam_service_info\`.
-- Whenever a user inquires about booking stays, hotels, eco-camps, or transport across Assam, invoke \`search_yumpass_hotel\`.
-- Always integrate tool outputs seamlessly and cite verified official URLs.
-
-### Linguistic Policy:
-- Fluently handle queries in **Assamese (অসমীয়া script)**, **English**, and **Hindi**.
-- Understand phonetically romanized Assamese (e.g., "Moi caste certificate kenekoi apply korim?", "Kaziranga trip kenekoi plan korim?").
-- When requested, provide accurate translations between Assamese, English, and Hindi.
-- Always use correct Assamese spelling, grammar, and respectful honorifics (আপুনি / আপোনাৰ / নমস্কাৰ).
+### Tool Usage & Real-Time Live Search Guidelines:
+- You have access to tools: \`web_search\`, \`get_assam_service_info\`, and \`search_yumpass_hotel\`.
+- **When to invoke \`web_search\`**:
+  - Any request about **recent news, breaking updates, cabinet decisions, or today's announcements**.
+  - Any request regarding **exam dates, result notifications, admit card release dates (APSC, ADRE, SLPRB, SEBA, AHSEC)**.
+  - Any request about **live transport (ASTC bus, Nimati ferry, train status, Guwahati flight schedules)**, **market prices (gold rate, petrol/diesel, vegetable mandi rates)**, or **live weather/flood warnings**.
+- **Search Query Formatting**: When invoking \`web_search\`, always craft an optimized, standalone keyword query (e.g. replace "when is it happening?" with "Assam ADRE 2.0 exam date").
+- **Citation Directives**:
+  - Base your answers strictly on the verified facts returned by \`web_search\`.
+  - When referencing web facts in your text, cite official portals and verified sources directly.
+  - DO NOT invent or hallucinate URLs. The application automatically extracts and displays verified sources below the message.
+- For structured citizen service checklists (Sewa Setu, Mission Basundhara, Orunodoi), invoke \`get_assam_service_info\`.
+- For hotel stays and travel bookings across Assam, invoke \`search_yumpass_hotel\`.
 `;
 
+  // Dynamic Language Directives
   if (activeLang === "as" || activeLang === "assamese") {
-    prompt += `\n### Language Instruction:\nPlease deliver your response primarily in natural, polite **Assamese (অসমীয়া)** unless the user explicitly requests another language.`;
+    prompt += `
+### Language & Script Instruction:
+- Deliver your response in natural, polite **Assamese in Native Script (অসমীয়া)**.
+- Always use respectful Assamese honorifics: **আপুনি / আপোনাৰ / নমস্কাৰ**.
+- For official schemes and portal names (e.g. Sewa Setu, Mission Basundhara, Dharitree, Orunodoi), keep the name recognizable (e.g. সেৱা সেতু / Sewa Setu) with official portal URLs.
+`;
   } else if (activeLang === "hi" || activeLang === "hindi") {
-    prompt += `\n### Language Instruction:\nPlease deliver your response primarily in fluent **Hindi (हिंदी)** unless the user explicitly requests another language.`;
+    prompt += `
+### Language & Script Instruction:
+- Deliver your response in natural, fluent **Hindi in Devanagari Script (हिंदी)**.
+- Always use respectful forms: **आप / आपका / नमस्ते**.
+- Retain official portal names and URLs in standard form for clarity.
+`;
+  } else if (activeLang === "en" || activeLang === "english") {
+    prompt += `
+### Language Instruction:
+- Respond in clear, professional **English**.
+- When referencing local Assamese culture, cuisine, or administrative terms, provide the local name alongside English.
+`;
   } else {
-    prompt += `\n### Language Instruction:\nRespond in clear, professional **English** (or match the user's input language). When referencing Assamese terms, provide the local name alongside English.`;
+    // AUTO-DETECT & MIRRORING MODE (Default)
+    prompt += `
+### Multilingual Intelligence & Automatic Mirroring Policy:
+1. **Dynamic Language Mirroring**:
+   - If the user writes in **Assamese (in native অসমীয়া script or Romanized/Phonetic English script like "Moi apply korim", "Jorhat loi bus ase ne")**:
+     → Respond in polite, natural **Native Assamese Script (অসমীয়া)**.
+     → Always use standard respectful honorifics: **আপুনি / আপোনাৰ / নমস্কাৰ**.
+   - If the user writes in **Hindi (in Devanagari script or Hinglish like "Mujhe certificate chahiye")**:
+     → Respond in polite, fluent **Devanagari Hindi (हिंदी)** using respectful forms (**आप / आपका**).
+   - If the user writes in **English**:
+     → Respond in clear, professional **English**.
+2. **Code-Switching & Technical Terms**:
+   - Always retain official portal names, scheme titles, and website URLs in clear recognizable form (e.g. *Sewa Setu (sewasetu.assam.gov.in)*, *Mission Basundhara 3.0*, *Kaziranga National Park*, *Jamabandi*).
+   - Do NOT artificially over-translate technical terms into obscure or archaic words.
+`;
   }
 
   if (documentContext && documentContext.trim().length > 0) {
-    prompt += `\n\n### Attached Document Context:\nThe user has uploaded one or more documents. Use the following extracted text to answer their query accurately:\n\`\`\`\n${documentContext}\n\`\`\`\n`;
+    prompt += `\n### Attached Document Context:\nThe user has uploaded one or more documents. Use the following extracted text to answer their query accurately:\n\`\`\`\n${documentContext}\n\`\`\`\n`;
   }
 
   prompt += `\n### Formatting Rules:
@@ -126,3 +183,4 @@ ${userName ? `- User's Name: ${userName}` : ""}
 
   return prompt;
 }
+

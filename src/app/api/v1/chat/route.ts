@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     const {
       message,
       model: requestedModel = "gpt-4o-mini",
-      language = "en",
+      language = "auto",
       attachmentIds = [],
     } = parsed.data;
 

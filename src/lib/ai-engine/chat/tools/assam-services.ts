@@ -119,19 +119,44 @@ const ASSAM_SERVICES_DATABASE: Record<string, AssamServiceRecord> = {
   },
 };
 
+import { queryAssamKnowledge } from "@/lib/rag/retriever";
+
 const assamServicesSchema = z.object({
   serviceKey: z
     .string()
     .describe(
-      "Key of the service to look up. Options: caste_certificate, prc, income_certificate, mutation, orunodoi, pragyan_bharati, employment_exchange, or a general query",
+      "Topic, question, scheme name, or service keyword to look up (e.g. 'orunodoi 3.0', 'caste certificate', 'jamabandi mutation', 'nijut moina', 'prc', 'land conversion')",
     ),
+  category: z
+    .enum(["gov_services", "schemes", "tourism", "education", "business", "agriculture", "culture"])
+    .optional()
+    .describe("Optional category to narrow down the knowledge base lookup"),
 });
 
 export const assamServicesTool = tool({
   description:
-    "Look up verified Assam Government service guidelines, Sewa Setu application steps, required documents, fees, and official links.",
+    "Look up verified Assam Government service guidelines, flagship schemes, Sewa Setu application steps, required documents, eligibility, fees, and official portal links.",
   inputSchema: assamServicesSchema,
-  execute: async ({ serviceKey }: { serviceKey: string }) => {
+  execute: async ({ serviceKey, category }: { serviceKey: string; category?: string }) => {
+    // 1. Primary: Try Pinecone RAG Vector Retrieval
+    try {
+      const ragResult = await queryAssamKnowledge(serviceKey, { category, topK: 4, minScore: 0.5 });
+      if (ragResult.hasMatches && ragResult.contextText) {
+        return {
+          found: true,
+          source: "rag_vector_db",
+          context: ragResult.contextText,
+          citations: ragResult.citations.map((c) => ({
+            title: `${c.title}${c.section ? ` - ${c.section}` : ""}${c.sourceName ? ` (${c.sourceName})` : ""}`,
+            url: c.sourceUrl || "https://sewasetu.assam.gov.in",
+          })),
+        };
+      }
+    } catch (ragErr) {
+      console.warn("[assamServicesTool] RAG lookup error, falling back to static database:", ragErr);
+    }
+
+    // 2. Secondary: Fallback to static in-memory database
     const normalized = serviceKey.toLowerCase().replace(/[^a-z_]/g, "_");
     
     // Direct match
@@ -139,6 +164,7 @@ export const assamServicesTool = tool({
       const record = ASSAM_SERVICES_DATABASE[normalized];
       return {
         found: true,
+        source: "static_db",
         service: record,
         citations: [{ title: `${record.title} - ${record.portal}`, url: record.portalUrl }],
       };
@@ -157,6 +183,7 @@ export const assamServicesTool = tool({
       const best = matches[0][1];
       return {
         found: true,
+        source: "static_db",
         service: best,
         citations: [{ title: `${best.title} - ${best.portal}`, url: best.portalUrl }],
       };
@@ -164,7 +191,7 @@ export const assamServicesTool = tool({
 
     return {
       found: false,
-      message: `No specific cached record for "${serviceKey}". Recommended to refer to official Sewa Setu portal.`,
+      message: `No specific indexed document for "${serviceKey}". Recommended to refer to official Sewa Setu or Mission Basundhara portal.`,
       citations: [
         { title: "Sewa Setu Assam Portal", url: "https://sewasetu.assam.gov.in" },
         { title: "Mission Basundhara Assam", url: "https://basundhara.assam.gov.in" },
@@ -172,3 +199,4 @@ export const assamServicesTool = tool({
     };
   },
 });
+

@@ -51,7 +51,7 @@ export function ChatInterface({
   const [conversationTitle, setConversationTitle] = useState(initialConversationTitle);
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("en");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("auto");
   const [selectedModel, setSelectedModel] = useState<string>("gpt-4o-mini");
   const [userCredits, setUserCredits] = useState(credits);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -234,9 +234,30 @@ export function ChatInterface({
                 streamText += data.text;
                 setMessages((prev) =>
                   prev.map((m) =>
-                    m.id === assistantMsgId ? { ...m, content: streamText } : m,
+                    m.id === assistantMsgId
+                      ? { ...m, content: streamText, isSearching: false }
+                      : m,
                   ),
                 );
+              } else if (data.type === "tool_start") {
+                if (data.toolName === "web_search") {
+                  const queryArg = (data.input as any)?.query || "";
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantMsgId
+                        ? { ...m, isSearching: true, searchQuery: queryArg }
+                        : m,
+                    ),
+                  );
+                }
+              } else if (data.type === "tool_end") {
+                if (data.toolName === "web_search") {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantMsgId ? { ...m, isSearching: false } : m,
+                    ),
+                  );
+                }
               } else if (data.type === "sources") {
                 setMessages((prev) =>
                   prev.map((m) =>
@@ -253,7 +274,7 @@ export function ChatInterface({
                 setMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantMsgId
-                      ? { ...m, id: data.messageId || m.id, isStreaming: false }
+                      ? { ...m, id: data.messageId || m.id, isStreaming: false, isSearching: false }
                       : m,
                   ),
                 );
@@ -391,9 +412,10 @@ export function ChatInterface({
                 onChange={(e) => setSelectedLanguage(e.target.value)}
                 className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer"
               >
-                <option value="en">English</option>
+                <option value="auto">Auto Detect (স্বয়ংক্রিয়)</option>
                 <option value="as">অসমীয়া (Assamese)</option>
                 <option value="hi">हिंदी (Hindi)</option>
+                <option value="en">English</option>
               </select>
               <Languages className="w-3.5 h-3.5 text-fg-3 absolute left-2 top-2 pointer-events-none" />
               <ChevronDown className="w-3 h-3 text-fg-3 absolute right-1.5 top-2.5 pointer-events-none" />

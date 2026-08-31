@@ -6,8 +6,9 @@ import { useT } from "@/lib/i18n";
 export function SettingsTabs({ active }: { active: string }) {
   const { t } = useT();
   const TABS: { id: string; label: string; icon: IconName }[] = [
-    { id: "general", label: t("adminSettings.tabGeneral"), icon: "settings" },
-    { id: "storage", label: t("adminSettings.tabStorage"), icon: "folder" },
+    { id: "general", label: t("adminSettings.tabGeneral") || "General", icon: "settings" },
+    { id: "search", label: "Web Search (Tavily)", icon: "sparkles" },
+    { id: "storage", label: t("adminSettings.tabStorage") || "Storage", icon: "folder" },
   ];
   return (
     <div className="flex items-center gap-1 border-b border-line">
