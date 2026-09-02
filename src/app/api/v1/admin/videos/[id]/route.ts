@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
+import { requireAdmin } from "@/lib/auth-helpers";
 import { checkFalJobStatus, getFalJobResult } from "@/lib/fal";
 import { refundCreditsForVideo } from "@/lib/video-credits";
 import { deleteMediaFile } from "@/lib/r2";
@@ -12,9 +12,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    const user = session?.user as { id?: string } | undefined;
-    if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const admin = await requireAdmin(req);
+    if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await params;
     const video = await prisma.videoGeneration.findUnique({
@@ -39,9 +38,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    const user = session?.user as { id?: string } | undefined;
-    if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const admin = await requireAdmin(req);
+    if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await params;
     const video = await prisma.videoGeneration.findUnique({
@@ -59,11 +57,12 @@ export async function DELETE(
       );
     }
 
+    // Delete record from database
     await prisma.videoGeneration.delete({
       where: { id },
     });
 
-    return NextResponse.json({ success: true, message: "Video record deleted" });
+    return NextResponse.json({ success: true, message: "Video deleted successfully" });
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || "Failed to delete video" }, { status: 500 });
   }
@@ -74,9 +73,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    const user = session?.user as { id?: string } | undefined;
-    if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const admin = await requireAdmin(req);
+    if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await params;
     const body = await req.json().catch(() => ({}));

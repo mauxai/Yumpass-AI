@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth-helpers";
 import { deleteDocumentVectors, upsertChunksToPinecone, PineconeVectorRecord } from "@/lib/rag/pinecone-client";
 import { chunkDocument } from "@/lib/rag/chunker";
 import { generateEmbeddings } from "@/lib/rag/embeddings";
@@ -9,6 +10,11 @@ export async function GET(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
+    const admin = await requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const doc = await prisma.knowledgeDocument.findUnique({
       where: { id: params.id },
     });
@@ -32,6 +38,11 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
+    const admin = await requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const docId = params.id;
 
     // 1. Purge from Pinecone vector database by documentId
@@ -59,6 +70,11 @@ export async function PUT(
   { params }: { params: { id: string } }
 ): Promise<NextResponse> {
   try {
+    const admin = await requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const docId = params.id;
     const body = await req.json();
     const {

@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth-helpers";
 import { queryAssamKnowledge } from "@/lib/rag/retriever";
 import { getPineconeCredentials, getOpenAIEmbeddingKey } from "@/lib/rag/credentials";
 
 export async function POST(req: NextRequest) {
   try {
+    const admin = await requireAdmin(req);
+    if (!admin) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json();
     const { query, category, topK = 4, minScore = 0.5 } = body;
 
