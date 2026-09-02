@@ -30,6 +30,31 @@ export type UserDetailData = {
     prompt: string | null;
     createdAt: string;
   }>;
+  conversations?: Array<{
+    id: string;
+    title: string;
+    model: string;
+    updatedAt: string;
+    _count: { messages: number };
+  }>;
+  videos?: Array<{
+    id: string;
+    prompt: string;
+    modelId: string;
+    status: string;
+    duration: number;
+    creditCost: number;
+    videoUrl: string | null;
+    createdAt: string;
+  }>;
+  usageLogs?: Array<{
+    id: string;
+    actionType: string;
+    modelUsed: string | null;
+    totalTokens: number;
+    creditsDeducted: number;
+    createdAt: string;
+  }>;
   modelUsage: Array<{ label: string; edits: number; credits: number }>;
   totalEarnings: number;
   totalPurchases: number;
@@ -247,6 +272,90 @@ export function UserDetailContent({ data }: { data: UserDetailData }) {
                       <div className="text-[10px] text-fg-3 mono" suppressHydrationWarning>{new Date(e.createdAt).toLocaleString(lang)}</div>
                     </div>
                   </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Video Studio Generations */}
+          <Card title={`Video Studio Generations (${data.videos?.length || 0})`} icon="film">
+            {!data.videos || data.videos.length === 0 ? (
+              <Empty text="No video generations created yet." />
+            ) : (
+              <div className="divide-y divide-line -mx-1">
+                {data.videos.map((v) => (
+                  <Link key={v.id} href="/admin/videos"
+                    className="flex items-center gap-3 py-2.5 px-1 hover:bg-bg-2 rounded-[6px] transition-colors">
+                    <div className="w-8 h-8 rounded bg-bg-3 flex items-center justify-center shrink-0 border border-line">
+                      <Icon name="film" size={13} className="text-accent" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] text-fg-0 truncate">{v.prompt}</div>
+                      <div className="text-[10px] text-fg-3 mono">
+                        {v.modelId} · {v.duration}s · {new Date(v.createdAt).toLocaleDateString(lang)}
+                      </div>
+                    </div>
+                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold uppercase ${
+                      v.status === "COMPLETED" ? "bg-emerald-500/10 text-emerald-500" :
+                      v.status === "FAILED" ? "bg-red-500/10 text-red-500" :
+                      "bg-amber-500/10 text-amber-500"
+                    }`}>
+                      {v.status}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Chat Conversations */}
+          <Card title={`AI Chat Conversations (${data.conversations?.length || 0})`} icon="message">
+            {!data.conversations || data.conversations.length === 0 ? (
+              <Empty text="No chat conversations created yet." />
+            ) : (
+              <div className="divide-y divide-line -mx-1">
+                {data.conversations.map((c) => (
+                  <Link key={c.id} href="/admin/conversations"
+                    className="flex items-center gap-3 py-2.5 px-1 hover:bg-bg-2 rounded-[6px] transition-colors">
+                    <div className="w-8 h-8 rounded bg-bg-3 flex items-center justify-center shrink-0 border border-line">
+                      <Icon name="message" size={13} className="text-accent" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] text-fg-0 truncate">{c.title}</div>
+                      <div className="text-[10px] text-fg-3 mono">
+                        {c.model} · {new Date(c.updatedAt).toLocaleDateString(lang)}
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono bg-bg-3 px-2 py-0.5 rounded text-fg-2">
+                      {c._count?.messages || 0} msgs
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* AI Telemetry & Usage Logs */}
+          <Card title={`Recent AI Telemetry Logs (${data.usageLogs?.length || 0})`} icon="chart">
+            {!data.usageLogs || data.usageLogs.length === 0 ? (
+              <Empty text="No telemetry logs recorded yet." />
+            ) : (
+              <div className="divide-y divide-line -mx-1">
+                {data.usageLogs.map((u, i) => (
+                  <div key={u.id || i} className="flex items-center justify-between py-2 px-1 text-[12px]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-bg-3 text-fg-1">
+                        {u.actionType}
+                      </span>
+                      <span className="text-fg-3 text-[11px] truncate">{u.modelUsed || "default"}</span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[11px]">
+                      <span className="text-accent">{u.totalTokens} tokens</span>
+                      {u.creditsDeducted > 0 && (
+                        <span className="text-amber-400">-{u.creditsDeducted} cr</span>
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

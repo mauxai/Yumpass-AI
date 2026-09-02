@@ -8,7 +8,9 @@ export function SettingsTabs({ active }: { active: string }) {
   const TABS: { id: string; label: string; icon: IconName }[] = [
     { id: "general", label: t("adminSettings.tabGeneral") || "General", icon: "settings" },
     { id: "search", label: "Web Search (Tavily)", icon: "sparkles" },
-    { id: "storage", label: t("adminSettings.tabStorage") || "Storage", icon: "folder" },
+    { id: "video", label: "Video Studio (FAL.ai)", icon: "film" },
+    { id: "rag", label: "RAG & Pinecone", icon: "layers" },
+    { id: "storage", label: t("adminSettings.tabStorage") || "Storage & R2", icon: "folder" },
   ];
   return (
     <div className="flex items-center gap-1 border-b border-line">

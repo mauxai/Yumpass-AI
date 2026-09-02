@@ -90,9 +90,9 @@ export function Select({ className = "", children, ...rest }: SelectProps) {
   );
 }
 
-export function Label({ children }: { children: ReactNode }) {
+export function Label({ children, htmlFor, className = "" }: { children: ReactNode; htmlFor?: string; className?: string }) {
   return (
-    <div className="flex items-center text-[12px] text-fg-1 mb-2 font-medium">{children}</div>
+    <label htmlFor={htmlFor} className={`flex items-center text-[12px] text-fg-1 mb-2 font-medium ${className}`}>{children}</label>
   );
 }
 

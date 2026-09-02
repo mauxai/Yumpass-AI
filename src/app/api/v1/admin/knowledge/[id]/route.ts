@@ -7,7 +7,7 @@ import { generateEmbeddings } from "@/lib/rag/embeddings";
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
-):$Promise<NextResponse> {
+): Promise<NextResponse> {
   try {
     const doc = await prisma.knowledgeDocument.findUnique({
       where: { id: params.id },

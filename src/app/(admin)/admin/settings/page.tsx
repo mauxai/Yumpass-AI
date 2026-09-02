@@ -5,11 +5,13 @@ import { SettingsTabs } from "./SettingsTabs";
 import { GeneralForm } from "./GeneralForm";
 import { StorageForm } from "./StorageForm";
 import { WebSearchForm } from "./WebSearchForm";
+import { FalVideoSettingsForm } from "./FalVideoSettingsForm";
+import { PineconeRagSettingsForm } from "./PineconeRagSettingsForm";
 import { SettingsPageHeading } from "./SettingsPageHeading";
 
 export const dynamic = "force-dynamic";
 
-const VALID_TABS = ["general", "search", "storage"] as const;
+const VALID_TABS = ["general", "search", "video", "rag", "storage"] as const;
 type Tab = (typeof VALID_TABS)[number];
 
 export default async function AdminSettingsPage({
@@ -25,14 +27,18 @@ export default async function AdminSettingsPage({
     ? (raw as Tab)
     : "general";
 
-  const [generalRows, storageRows, aiRows] = await Promise.all([
+  const [generalRows, storageRows, aiRows, videoRows, ragRows] = await Promise.all([
     getSettingsByCategory("general"),
     getSettingsByCategory("storage"),
     getSettingsByCategory("ai"),
+    getSettingsByCategory("video"),
+    getSettingsByCategory("rag"),
   ]);
   const general = Object.fromEntries(generalRows.map((r) => [r.key, r.value]));
   const storage = Object.fromEntries(storageRows.map((r) => [r.key, r.value]));
   const ai = Object.fromEntries(aiRows.map((r) => [r.key, r.value]));
+  const video = Object.fromEntries(videoRows.map((r) => [r.key, r.value]));
+  const rag = Object.fromEntries(ragRows.map((r) => [r.key, r.value]));
 
   return (
     <div className="max-w-[1100px] mx-auto p-4 sm:p-6 lg:p-10">
@@ -55,6 +61,24 @@ export default async function AdminSettingsPage({
               initial={{
                 tavilyApiKey: ai["ai.tavily_api_key"] ?? "",
                 webSearchEnabled: ai["ai.web_search_enabled"] !== "false",
+              }}
+            />
+          )}
+          {tab === "video" && (
+            <FalVideoSettingsForm
+              initial={{
+                apiKey: video["fal.apiKey"] ?? "",
+                defaultModel: video["fal.defaultModel"] ?? "fal-ai/kling-video/v1.5/standard",
+                defaultCreditCost: video["fal.defaultCreditCost"] ?? "5",
+              }}
+            />
+          )}
+          {tab === "rag" && (
+            <PineconeRagSettingsForm
+              initial={{
+                pineconeApiKey: rag["pinecone_api_key"] ?? "",
+                pineconeIndex: rag["pinecone_index"] ?? "assam-ai-knowledge",
+                openaiApiKey: rag["openai_api_key"] ?? "",
               }}
             />
           )}

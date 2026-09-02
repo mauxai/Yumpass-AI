@@ -29,14 +29,14 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
       },
     ],
     models: [
+      // Gemini Chat & Multimodal
+      { id: "gemini-1.5-flash",             label: "Gemini 1.5 Flash (Chat & Multimodal)" },
+      { id: "gemini-1.5-pro",               label: "Gemini 1.5 Pro (Chat & Complex Reasoning)" },
       // Gemini 3 — latest generation (image output via responseModalities: IMAGE)
       { id: "gemini-3-pro-image-preview",   label: "Gemini 3 Pro Image — Preview" },
       { id: "gemini-3.1-flash-image-preview", label: "Gemini 3.1 Flash Image — Preview" },
       // Gemini 2.5 — state-of-the-art, conversational image editing
       { id: "gemini-2.5-flash-image",         label: "Gemini 2.5 Flash Image (Recommended)" },
-      // { id: "gemini-2.5-flash-image-preview",  label: "Gemini 2.5 Flash Image — Preview" },
-      // Gemini 2.0 — shutting down June 2026, kept for backwards compat
-      // { id: "gemini-2.0-flash-preview-image-generation", label: "Gemini 2.0 Flash Image — Preview" },
       { id: "gemini-2.0-flash-exp",            label: "Gemini 2.0 Flash Experimental" },
     ],
   },
@@ -63,6 +63,9 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
       },
     ],
     models: [
+      // Chat & Reasoning Models
+      { id: "gpt-4o-mini",          label: "GPT-4o Mini (Fast Chat & Assistant)" },
+      { id: "gpt-4o",               label: "GPT-4o (Flagship Multimodal Chat)" },
       // GPT Image series — images.edit with multi-image input (our template flow)
       { id: "gpt-image-2",          label: "GPT Image 2 (Recommended)" },
       { id: "gpt-image-2-2026-04-21", label: "GPT Image 2 (Apr 2026)" },
@@ -70,6 +73,27 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
       { id: "gpt-image-1",          label: "GPT Image 1" },
       { id: "gpt-image-1-mini",     label: "GPT Image 1 Mini" },
       { id: "chatgpt-image-latest", label: "ChatGPT Image (Latest)" },
+    ],
+  },
+
+  fal: {
+    name: "FAL.ai",
+    credentialFields: [
+      {
+        key: "apiKey",
+        label: "FAL Key",
+        type: "password",
+        required: true,
+        envName: "FAL_KEY",
+        placeholder: "fal_…",
+        hint: "API key from fal.ai for video generation pipelines.",
+      },
+    ],
+    models: [
+      { id: "fal-ai/kling-video/v1.5/standard", label: "Kling 1.5 Standard (5s Video)" },
+      { id: "fal-ai/minimax-video",             label: "Minimax Hailuo Video (6s Video)" },
+      { id: "fal-ai/luma-dream-machine",        label: "Luma Dream Machine (5s Video)" },
+      { id: "fal-ai/wan-2.1/text-to-video",     label: "Wan 2.1 Video (5s Fast Video)" },
     ],
   },
 

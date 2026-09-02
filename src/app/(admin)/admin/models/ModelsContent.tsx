@@ -14,6 +14,7 @@ const PROVIDER_COLORS: Record<string, string> = {
   groq:      "bg-[#f59e0b]/10 text-[#f59e0b] border-[#f59e0b]/20",
   cohere:    "bg-[#39d353]/10 text-[#39d353] border-[#39d353]/20",
   azure:     "bg-[#0078d4]/10 text-[#0078d4] border-[#0078d4]/20",
+  fal:       "bg-[#ec4899]/10 text-[#ec4899] border-[#ec4899]/20",
 };
 
 function providerBadgeCls(p: string) {

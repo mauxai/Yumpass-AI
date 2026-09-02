@@ -8,6 +8,10 @@ export type MetricsPayload = {
   edits: { total: number; today: number; d7: number; d30: number };
   credits: { totalUsedSnapshot: number; totalEditsAsCreditProxy: number };
   revenue: { total: number; d7: number; d30: number };
+  chat: { totalConversations: number; totalMessages: number; messagesToday: number; messagesD7: number };
+  videos: { total: number; completed: number; failed: number; today: number; d7: number };
+  aiUsage: { totalTokens: number; totalCreditsDeducted: number; totalLogs: number };
+  knowledge: { totalDocs: number; indexedDocs: number };
   top: Array<{ id: string; email: string; name: string | null; editCount: number }>;
   topModels: Array<{ id: string; label: string; provider: string; creditCost: number; isDefault: boolean; isActive: boolean }>;
   creditsD7: Array<{ date: string; credits: number }>;
@@ -141,6 +145,36 @@ export async function collectMetrics(): Promise<MetricsPayload> {
     ),
   ]);
 
+  const [
+    totalConversations,
+    totalMessages,
+    messagesToday,
+    messagesD7,
+    totalVideos,
+    videosCompleted,
+    videosFailed,
+    videosToday,
+    videosD7,
+    usageSum,
+    totalLogs,
+    totalKnowledgeDocs,
+    indexedKnowledgeDocs,
+  ] = await Promise.all([
+    prisma.conversation ? prisma.conversation.count().catch(() => 0) : 0,
+    prisma.message ? prisma.message.count().catch(() => 0) : 0,
+    prisma.message ? prisma.message.count({ where: { createdAt: { gte: startToday } } }).catch(() => 0) : 0,
+    prisma.message ? prisma.message.count({ where: { createdAt: { gte: start7d } } }).catch(() => 0) : 0,
+    prisma.videoGeneration ? prisma.videoGeneration.count().catch(() => 0) : 0,
+    prisma.videoGeneration ? prisma.videoGeneration.count({ where: { status: "COMPLETED" } }).catch(() => 0) : 0,
+    prisma.videoGeneration ? prisma.videoGeneration.count({ where: { status: "FAILED" } }).catch(() => 0) : 0,
+    prisma.videoGeneration ? prisma.videoGeneration.count({ where: { createdAt: { gte: startToday } } }).catch(() => 0) : 0,
+    prisma.videoGeneration ? prisma.videoGeneration.count({ where: { createdAt: { gte: start7d } } }).catch(() => 0) : 0,
+    prisma.userUsageLog ? prisma.userUsageLog.aggregate({ _sum: { totalTokens: true, creditsDeducted: true } }).catch(() => ({ _sum: { totalTokens: 0, creditsDeducted: 0 } })) : { _sum: { totalTokens: 0, creditsDeducted: 0 } },
+    prisma.userUsageLog ? prisma.userUsageLog.count().catch(() => 0) : 0,
+    prisma.knowledgeDocument ? prisma.knowledgeDocument.count().catch(() => 0) : 0,
+    prisma.knowledgeDocument ? prisma.knowledgeDocument.count({ where: { vectorStatus: "indexed" } }).catch(() => 0) : 0,
+  ]);
+
   const top = topRows
     .map((u) => ({
       id: u.id, email: u.email, name: u.name,
@@ -158,6 +192,28 @@ export async function collectMetrics(): Promise<MetricsPayload> {
       total: Number(revenueTotal._sum.amount ?? 0),
       d7:    Number(revenueD7._sum.amount ?? 0),
       d30:   Number(revenueD30._sum.amount ?? 0),
+    },
+    chat: {
+      totalConversations: Number(totalConversations),
+      totalMessages: Number(totalMessages),
+      messagesToday: Number(messagesToday),
+      messagesD7: Number(messagesD7),
+    },
+    videos: {
+      total: Number(totalVideos),
+      completed: Number(videosCompleted),
+      failed: Number(videosFailed),
+      today: Number(videosToday),
+      d7: Number(videosD7),
+    },
+    aiUsage: {
+      totalTokens: Number(usageSum._sum?.totalTokens ?? 0),
+      totalCreditsDeducted: Number(usageSum._sum?.creditsDeducted ?? 0),
+      totalLogs: Number(totalLogs),
+    },
+    knowledge: {
+      totalDocs: Number(totalKnowledgeDocs),
+      indexedDocs: Number(indexedKnowledgeDocs),
     },
     top,
     topModels,

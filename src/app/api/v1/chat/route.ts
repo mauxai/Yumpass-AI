@@ -163,7 +163,7 @@ export async function POST(req: Request) {
         try {
           for await (const part of result.fullStream) {
             if (part.type === "text-delta") {
-              const textChunk = part.textDelta;
+              const textChunk = (part as any).textDelta ?? (part as any).text;
               if (textChunk) {
                 fullResponseText += textChunk;
                 controller.enqueue(
@@ -178,11 +178,11 @@ export async function POST(req: Request) {
                 formatSSEEvent({
                   type: "tool_start",
                   toolName: part.toolName,
-                  input: part.args as Record<string, unknown>,
+                  input: ((part as any).args ?? (part as any).input) as Record<string, unknown>,
                 }),
               );
             } else if (part.type === "tool-result") {
-              const toolOutput = part.result as any;
+              const toolOutput = ((part as any).result ?? (part as any).output) as any;
               controller.enqueue(
                 formatSSEEvent({
                   type: "tool_end",

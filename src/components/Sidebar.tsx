@@ -67,7 +67,8 @@ const ADMIN_SECTIONS: NavSection[] = [
   {
     label: "Overview", labelKey: "adminNav.overview",
     items: [
-      { key: "admin", icon: "bolt", label: "Admin portal", labelKey: "adminNav.adminPortal", href: "/admin" },
+      { key: "admin",       icon: "bolt",  label: "Admin portal",          labelKey: "adminNav.adminPortal", href: "/admin" },
+      { key: "admin-usage", icon: "chart", label: "AI Usage & Telemetry",  labelKey: "adminNav.usage",       href: "/admin/usage" },
     ],
   },
   {
@@ -80,12 +81,14 @@ const ADMIN_SECTIONS: NavSection[] = [
   {
     label: "Content & AI", labelKey: "adminNav.contentAi",
     items: [
-      { key: "admin-knowledge", icon: "sparkles", label: "Knowledge Base", labelKey: "adminNav.knowledge", href: "/admin/knowledge" },
-      { key: "admin-models",    icon: "cpu",      label: "AI Models",  labelKey: "adminNav.aiModels",   href: "/admin/models" },
-      { key: "admin-prompts",   icon: "wand",     label: "Suggestion", labelKey: "adminNav.prompts",    href: "/admin/prompts" },
-      { key: "admin-effects",   icon: "sparkles", label: "Effects",    labelKey: "adminNav.effects",    href: "/admin/effects" },
-      { key: "admin-templates", icon: "image",    label: "Templates",  labelKey: "adminNav.templates",  href: "/admin/templates" },
-      { key: "admin-branding",  icon: "palette",  label: "Branding",   labelKey: "adminNav.branding",   href: "/admin/branding" },
+      { key: "admin-videos",        icon: "film",     label: "Video Studio",       labelKey: "adminNav.videos",        href: "/admin/videos" },
+      { key: "admin-conversations", icon: "message",  label: "Chat Conversations", labelKey: "adminNav.conversations", href: "/admin/conversations" },
+      { key: "admin-knowledge",     icon: "sparkles", label: "Knowledge Base",     labelKey: "adminNav.knowledge",     href: "/admin/knowledge" },
+      { key: "admin-models",        icon: "cpu",      label: "AI Models",          labelKey: "adminNav.aiModels",      href: "/admin/models" },
+      { key: "admin-prompts",       icon: "wand",     label: "Suggestion",         labelKey: "adminNav.prompts",       href: "/admin/prompts" },
+      { key: "admin-effects",       icon: "sparkles", label: "Effects",            labelKey: "adminNav.effects",       href: "/admin/effects" },
+      { key: "admin-templates",     icon: "image",    label: "Templates",          labelKey: "adminNav.templates",     href: "/admin/templates" },
+      { key: "admin-branding",      icon: "palette",  label: "Branding",           labelKey: "adminNav.branding",      href: "/admin/branding" },
     ],
   },
   {

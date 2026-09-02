@@ -13,7 +13,7 @@ export default async function AdminUserDetailPage({
   const admin = await requireAdmin();
   if (!admin) redirect("/");
 
-  const [user, projects, edits, modelUsageRaw, earningsRaw] = await Promise.all([
+  const [user, projects, edits, modelUsageRaw, earningsRaw, conversations, videos, usageLogs] = await Promise.all([
     prisma.user.findUnique({
       where: { id: params.id },
       select: {
@@ -47,6 +47,24 @@ export default async function AdminUserDetailPage({
        FROM billing_history WHERE user_id = ? AND status = 'paid'`,
       params.id,
     ),
+    prisma.conversation ? prisma.conversation.findMany({
+      where: { userId: params.id },
+      select: { id: true, title: true, model: true, updatedAt: true, _count: { select: { messages: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+    }).catch(() => []) : [],
+    prisma.videoGeneration ? prisma.videoGeneration.findMany({
+      where: { userId: params.id },
+      select: { id: true, prompt: true, modelId: true, status: true, duration: true, creditCost: true, videoUrl: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }).catch(() => []) : [],
+    prisma.userUsageLog ? prisma.userUsageLog.findMany({
+      where: { userId: params.id },
+      select: { id: true, actionType: true, modelUsed: true, totalTokens: true, creditsDeducted: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }).catch(() => []) : [],
   ]);
 
   if (!user) notFound();
@@ -66,6 +84,18 @@ export default async function AdminUserDetailPage({
           edits: edits.map((e) => ({
             ...e,
             createdAt: e.createdAt.toISOString(),
+          })),
+          conversations: (conversations || []).map((c: any) => ({
+            ...c,
+            updatedAt: c.updatedAt?.toISOString() || new Date().toISOString(),
+          })),
+          videos: (videos || []).map((v: any) => ({
+            ...v,
+            createdAt: v.createdAt?.toISOString() || new Date().toISOString(),
+          })),
+          usageLogs: (usageLogs || []).map((u: any) => ({
+            ...u,
+            createdAt: u.createdAt?.toISOString() || new Date().toISOString(),
           })),
           modelUsage: modelUsageRaw.map((r) => ({
             label: r.label,

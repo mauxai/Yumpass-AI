@@ -98,6 +98,59 @@ export function DashboardContent({ m }: { m: MetricsPayload }) {
         />
       </div>
 
+      {/* AI Suite & Studio Activity */}
+      <div className="mb-5 sm:mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[14px] font-semibold text-fg-0 flex items-center gap-2">
+            <Icon name="sparkles" size={14} className="text-accent" />
+            AI Suite &amp; Studio Activity
+          </h2>
+          <div className="flex items-center gap-2 text-[12px]">
+            <Link href="/admin/videos" className="text-accent hover:underline">Videos →</Link>
+            <span className="text-fg-3">·</span>
+            <Link href="/admin/conversations" className="text-accent hover:underline">Chats →</Link>
+            <span className="text-fg-3">·</span>
+            <Link href="/admin/usage" className="text-accent hover:underline">Telemetry →</Link>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <KpiCard
+            label="Video Generations"
+            value={m.videos?.total ?? 0}
+            sub={`${m.videos?.completed ?? 0} completed · ${m.videos?.failed ?? 0} failed`}
+            trend={m.videos?.d7}
+            trendLabel="this week"
+            icon="film"
+            color="accent"
+          />
+          <KpiCard
+            label="Chat Messages"
+            value={m.chat?.totalMessages ?? 0}
+            sub={`${m.chat?.totalConversations ?? 0} conversations`}
+            trend={m.chat?.messagesD7}
+            trendLabel="this week"
+            icon="message"
+            color="blue"
+          />
+          <KpiCard
+            label="AI Tokens Processed"
+            value={m.aiUsage?.totalTokens ? m.aiUsage.totalTokens.toLocaleString() : "0"}
+            sub={`${m.aiUsage?.totalLogs ?? 0} ops tracked`}
+            icon="chart"
+            color="green"
+            noTrendCount
+          />
+          <KpiCard
+            label="Knowledge Documents"
+            value={m.knowledge?.totalDocs ?? 0}
+            sub={`${m.knowledge?.indexedDocs ?? 0} indexed in Pinecone`}
+            icon="sparkles"
+            color="amber"
+            noTrendCount
+          />
+        </div>
+      </div>
+
       <DashboardCharts
         editsDaily={m.series.editsDaily}
         usersDaily={m.series.usersDaily}

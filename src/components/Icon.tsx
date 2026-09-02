@@ -55,9 +55,17 @@ type IconName =
   | "droplet"
   | "palette"
   | "menu"
-  | "globe";
+  | "globe"
+  | "message"
+  | "chart";
 
 const paths: Record<IconName, React.ReactNode> = {
+  message: (
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  ),
+  chart: (
+    <path d="M18 20V10M12 20V4M6 20v-6" />
+  ),
   sparkles: (
     <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3zM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14z" />
   ),
