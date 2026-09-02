@@ -3,6 +3,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { clearSessionAndRedirect } from "@/lib/clear-session";
 import { getActiveLanguages } from "@/lib/get-active-languages";
+import { getSettingsMap } from "@/lib/settings";
+import { buildAvatarUrl } from "@/lib/storage-url";
 import { ChatInterface } from "@/components/chat/ChatInterface";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
   let conversations: any[] = [];
   let currentConversation: any = null;
   let languages: any[] = [];
+  let settings: Record<string, string> = {};
 
   try {
     const results = await Promise.all([
@@ -62,12 +65,14 @@ export default async function ConversationPage({ params }: ConversationPageProps
         })
         .catch(() => null),
       getActiveLanguages().catch(() => []),
+      getSettingsMap().catch(() => ({})),
     ]);
 
     user = results[0];
     conversations = results[1] || [];
     currentConversation = results[2];
     languages = results[3] || [];
+    settings = results[4] || {};
   } catch (err) {
     console.error("[ConversationPage] Error loading data:", err);
   }
@@ -77,6 +82,12 @@ export default async function ConversationPage({ params }: ConversationPageProps
     return null;
   }
   if (!currentConversation) notFound();
+
+  const brand = {
+    name: settings["brand.name"] ?? "Assam AI",
+    logo: settings["brand.logo"] ?? "",
+    slogan: settings["brand.slogan"] ?? "",
+  };
 
   return (
     <ChatInterface
@@ -102,9 +113,11 @@ export default async function ConversationPage({ params }: ConversationPageProps
       }))}
       userName={user.name ?? user.email.split("@")[0]}
       userEmail={user.email}
+      userAvatar={buildAvatarUrl(user.avatar)}
       credits={{ used: user.creditsUsed ?? 0, total: user.creditsTotal ?? 10 }}
       role="user"
       activeLanguages={languages}
+      brand={brand}
     />
   );
 }

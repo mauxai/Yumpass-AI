@@ -21,6 +21,7 @@ model User {
   notifications    Notification[]
   conversations    Conversation[]
   usageLogs        UserUsageLog[]
+  videoGenerations VideoGeneration[]
 
   @@index([status])
   @@index([lastActiveAt])

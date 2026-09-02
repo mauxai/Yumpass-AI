@@ -53,6 +53,7 @@
     "profile": "Profile",
     "gallery": "Gallery",
     "history": "History",
+    "videoStudio": "Video Studio",
     "notifications": "Notifications"
   },
   "auth": {

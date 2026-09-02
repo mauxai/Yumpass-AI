@@ -13,7 +13,7 @@ import {
   Sparkles,
   ChevronDown,
 } from "lucide-react";
-import { ChatSidebar, ConversationItem } from "./ChatSidebar";
+import { Sidebar, type ConversationItem } from "@/components/Sidebar";
 import { ChatWelcome } from "./ChatWelcome";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatInput, PendingAttachment } from "./ChatInput";
@@ -26,9 +26,11 @@ interface ChatInterfaceProps {
   initialConversationTitle?: string;
   userName?: string;
   userEmail?: string;
+  userAvatar?: string | null;
   credits?: { used: number; total: number };
   role?: string;
   activeLanguages?: Array<{ code: string; name: string }>;
+  brand?: { name: string; logo: string; slogan?: string };
 }
 
 export function ChatInterface({
@@ -38,8 +40,11 @@ export function ChatInterface({
   initialConversationTitle = "New Chat",
   userName = "User",
   userEmail = "",
+  userAvatar = null,
   credits = { used: 0, total: 10 },
   role = "user",
+  activeLanguages = [],
+  brand = { name: "Assam AI", logo: "", slogan: "" },
 }: ChatInterfaceProps) {
   const router = useRouter();
 
@@ -366,7 +371,15 @@ export function ChatInterface({
   return (
     <div className="flex h-screen w-full bg-bg-0 text-fg-0 overflow-hidden">
       {/* Sidebar */}
-      <ChatSidebar
+      <Sidebar
+        user={{
+          name: userName,
+          email: userEmail,
+          avatar: userAvatar,
+        }}
+        credits={userCredits}
+        role={role as "user" | "admin"}
+        brand={brand}
         conversations={conversations}
         activeConversationId={activeConversationId}
         onSelectConversation={loadConversation}
@@ -374,12 +387,8 @@ export function ChatInterface({
         onRenameConversation={handleRenameConversation}
         onDeleteConversation={handleDeleteConversation}
         onTogglePin={handleTogglePin}
-        userName={userName}
-        userEmail={userEmail}
-        credits={userCredits}
-        role={role}
-        isOpenMobile={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        mobileOpen={isMobileSidebarOpen}
+        onMobileClose={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main Chat Workspace */}
@@ -390,7 +399,7 @@ export function ChatInterface({
             {/* Hamburger Button on Mobile */}
             <button
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="md:hidden p-2 rounded-lg text-fg-2 hover:text-fg-0 hover:bg-bg-2"
+              className="lg:hidden p-2 rounded-lg text-fg-2 hover:text-fg-0 hover:bg-bg-2"
             >
               <Menu className="w-5 h-5" />
             </button>

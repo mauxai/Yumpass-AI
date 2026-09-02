@@ -35,13 +35,29 @@ export async function ShellLayout({
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) redirect("/login");
 
-  const [user, settings, languages] = await Promise.all([
+  const [user, settings, languages, conversations] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true, avatar: true, creditsUsed: true, creditsTotal: true },
     }),
     getSettingsMap(),
     getActiveLanguages(),
+    prisma.conversation
+      ?.findMany({
+        where: { userId, archived: false },
+        orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
+        take: 20,
+        select: {
+          id: true,
+          title: true,
+          pinned: true,
+          archived: true,
+          model: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      })
+      .catch(() => []),
   ]);
   if (!user) clearSessionAndRedirect("/login");
 
@@ -62,6 +78,15 @@ export async function ShellLayout({
         credits={{ used: user.creditsUsed, total: user.creditsTotal }}
         role="user"
         brand={brand}
+        conversations={(conversations || []).map((c: any) => ({
+          id: c.id,
+          title: c.title,
+          pinned: c.pinned,
+          archived: c.archived,
+          model: c.model,
+          createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : new Date().toISOString(),
+          updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : new Date().toISOString(),
+        }))}
       />
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         <UserTopBar
