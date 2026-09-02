@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: RouteParams) {
       // Attempt to resolve active model credentials or fallback to env
       let apiKey = process.env.OPENAI_API_KEY;
       try {
-        const active = await resolveActiveModel();
+        const active = await resolveActiveModel("CHAT");
         if (active.credentials?.apiKey) {
           apiKey = active.credentials.apiKey;
         }

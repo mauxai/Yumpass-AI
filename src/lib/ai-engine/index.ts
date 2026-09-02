@@ -37,7 +37,7 @@ export async function editImageWithModel(
   input: ImageEditInput,
   prompt: string,
 ): Promise<ImageEditResult> {
-  const model = await resolveModelById(modelId);
+  const model = await resolveModelById(modelId, "IMAGE");
   const provider = createProvider(model);
   return provider.editImage(input, prompt);
 }

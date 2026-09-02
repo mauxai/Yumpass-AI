@@ -1,32 +1,74 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient, ModelType } from "@prisma/client";
 
 /**
- * Default AI models — seeded on install so the editor has something to run
- * against out of the box. Credentials are fake placeholders: the admin must
- * replace them with real API keys at Admin → AI Models before generation
- * will actually work.
- *
- * GPT Image 2 is the recommended default (isDefault), so resolveActiveModel()
- * picks it first.
+ * Default AI models — seeded on install so chat, photo editor, and video studio
+ * have models to run against out of the box. Credentials are placeholders: the admin must
+ * configure real API keys at Admin → AI Models before generation will work.
  */
-const DEFAULT_MODELS = [
+const DEFAULT_MODELS: readonly {
+  label: string;
+  provider: string;
+  modelId: string;
+  type: ModelType;
+  credentials: Record<string, string>;
+  isActive: boolean;
+  isDefault: boolean;
+  creditCost: number;
+}[] = [
+  // Chat Models
+  {
+    label: "GPT-4o Mini (Default Chat)",
+    provider: "openai",
+    modelId: "gpt-4o-mini",
+    type: "CHAT",
+    credentials: { apiKey: "sk-fake-replace-me" },
+    isActive: true,
+    isDefault: true,
+    creditCost: 1,
+  },
+  {
+    label: "Gemini 1.5 Flash (Fast Chat)",
+    provider: "google",
+    modelId: "gemini-1.5-flash",
+    type: "CHAT",
+    credentials: { apiKey: "AIza-fake-replace-me" },
+    isActive: true,
+    isDefault: false,
+    creditCost: 1,
+  },
+  // Image Models
+  {
+    label: "GPT Image 2 (Default Image)",
+    provider: "openai",
+    modelId: "gpt-image-2",
+    type: "IMAGE",
+    credentials: { apiKey: "sk-fake-replace-me" },
+    isActive: true,
+    isDefault: true,
+    creditCost: 1,
+  },
   {
     label: "Gemini 3 Pro Image",
     provider: "google",
     modelId: "gemini-3-pro-image-preview",
+    type: "IMAGE",
     credentials: { apiKey: "AIza-fake-replace-me" },
     isActive: true,
     isDefault: false,
+    creditCost: 1,
   },
+  // Video Models
   {
-    label: "GPT Image 2 (Recommended)",
-    provider: "openai",
-    modelId: "gpt-image-2",
-    credentials: { apiKey: "sk-fake-replace-me" },
+    label: "Kling 1.5 Standard (Default Video)",
+    provider: "fal",
+    modelId: "fal-ai/kling-video/v1.5/standard",
+    type: "VIDEO",
+    credentials: { apiKey: "fal-fake-replace-me" },
     isActive: true,
     isDefault: true,
+    creditCost: 5,
   },
-] as const;
+];
 
 export async function seedAiModels(prisma: PrismaClient): Promise<number> {
   let created = 0;
@@ -45,9 +87,11 @@ export async function seedAiModels(prisma: PrismaClient): Promise<number> {
         label: m.label,
         provider: m.provider,
         modelId: m.modelId,
+        type: m.type,
         credentials: m.credentials,
         isActive: m.isActive,
         isDefault: m.isDefault,
+        creditCost: m.creditCost,
       },
     });
     created += 1;

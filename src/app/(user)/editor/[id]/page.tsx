@@ -23,7 +23,7 @@ export default async function EditorPage({ params }: { params: { id: string } })
     }),
     getSettingsMap(),
     prisma.aiModel.findMany({
-      where: { isActive: true },
+      where: { isActive: true, type: "IMAGE" },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
       select: { id: true, provider: true, modelId: true, label: true, isDefault: true, creditCost: true },
     }),

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
-import { getProviderName, getModelLabel, getCredentialFields } from "@/lib/ai-providers";
+import { getProviderName, getModelLabel, getCredentialFields, type ModelModality } from "@/lib/ai-providers";
 import { ModelRowActions } from "./ModelRowActions";
 import { StatusToggle } from "./StatusToggle";
+import { MessageSquare, Image as ImageIcon, Video as VideoIcon, CheckCircle2, AlertCircle } from "lucide-react";
 
 const PROVIDER_COLORS: Record<string, string> = {
   openai:    "bg-[#10a37f]/10 text-[#10a37f] border-[#10a37f]/20",
@@ -17,14 +18,21 @@ const PROVIDER_COLORS: Record<string, string> = {
   fal:       "bg-[#ec4899]/10 text-[#ec4899] border-[#ec4899]/20",
 };
 
+const TYPE_CONFIG = {
+  CHAT:  { label: "Chat",  icon: MessageSquare, cls: "bg-sky-500/10 text-sky-500 border-sky-500/20" },
+  IMAGE: { label: "Image", icon: ImageIcon,     cls: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
+  VIDEO: { label: "Video", icon: VideoIcon,     cls: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
+};
+
 function providerBadgeCls(p: string) {
   return PROVIDER_COLORS[p] ?? "bg-bg-3 text-fg-2 border-line-2";
 }
 
-function pageUrl(q: string, provider: string, page: number) {
+function pageUrl(q: string, provider: string, type: string, page: number) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (provider) params.set("provider", provider);
+  if (type) params.set("type", type);
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return `/admin/models${qs ? `?${qs}` : ""}`;
@@ -35,6 +43,7 @@ type ModelRow = {
   label: string;
   provider: string;
   modelId: string;
+  type?: ModelModality;
   credentials: Record<string, string> | null;
   creditCost: number;
   isActive: boolean;
@@ -48,7 +57,9 @@ type Props = {
   page: number;
   q: string;
   providerFilter: string;
+  typeFilter: string;
   allProviders: { provider: string }[];
+  defaultModels: { id: string; label: string; provider: string; modelId: string; type: ModelModality; isActive: boolean }[];
 };
 
 export function ModelsContent({
@@ -58,9 +69,15 @@ export function ModelsContent({
   page,
   q,
   providerFilter,
+  typeFilter,
   allProviders,
+  defaultModels,
 }: Props) {
   const { t } = useT();
+
+  const chatDefault = defaultModels.find((m) => m.type === "CHAT" && m.isActive);
+  const imageDefault = defaultModels.find((m) => m.type === "IMAGE" && m.isActive);
+  const videoDefault = defaultModels.find((m) => m.type === "VIDEO" && m.isActive);
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1100px] mx-auto">
@@ -85,10 +102,77 @@ export function ModelsContent({
         </Link>
       </div>
 
-      {/* Search + provider filter bar */}
+      {/* Modality Default Status Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        {/* Chat Default */}
+        <div className="p-3.5 rounded-xl border border-line bg-bg-1 flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center shrink-0 mt-0.5">
+            <MessageSquare size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-fg-3 uppercase tracking-wider">Default Chat</div>
+            {chatDefault ? (
+              <div className="text-[13px] font-semibold text-fg-0 truncate mt-0.5 flex items-center gap-1.5">
+                <span className="truncate">{chatDefault.label}</span>
+                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+              </div>
+            ) : (
+              <div className="text-[12px] text-amber-500 font-medium flex items-center gap-1 mt-0.5">
+                <AlertCircle size={13} />
+                <span>Not configured</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Image Default */}
+        <div className="p-3.5 rounded-xl border border-line bg-bg-1 flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+            <ImageIcon size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-fg-3 uppercase tracking-wider">Default Image</div>
+            {imageDefault ? (
+              <div className="text-[13px] font-semibold text-fg-0 truncate mt-0.5 flex items-center gap-1.5">
+                <span className="truncate">{imageDefault.label}</span>
+                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+              </div>
+            ) : (
+              <div className="text-[12px] text-amber-500 font-medium flex items-center gap-1 mt-0.5">
+                <AlertCircle size={13} />
+                <span>Not configured</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Video Default */}
+        <div className="p-3.5 rounded-xl border border-line bg-bg-1 flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+            <VideoIcon size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-fg-3 uppercase tracking-wider">Default Video</div>
+            {videoDefault ? (
+              <div className="text-[13px] font-semibold text-fg-0 truncate mt-0.5 flex items-center gap-1.5">
+                <span className="truncate">{videoDefault.label}</span>
+                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+              </div>
+            ) : (
+              <div className="text-[12px] text-amber-500 font-medium flex items-center gap-1 mt-0.5">
+                <AlertCircle size={13} />
+                <span>Not configured</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Search + filter bar */}
       <div className="flex flex-col gap-3 mb-4">
         <form action="/admin/models" method="get" className="flex items-center gap-2">
           {providerFilter && <input type="hidden" name="provider" value={providerFilter} />}
+          {typeFilter && <input type="hidden" name="type" value={typeFilter} />}
           <div className="relative flex-1 sm:max-w-[360px] flex items-center">
             <svg
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3"
@@ -113,7 +197,7 @@ export function ModelsContent({
               </svg>
             </button>
           </div>
-          {(q || providerFilter) && (
+          {(q || providerFilter || typeFilter) && (
             <Link
               href="/admin/models"
               className="h-9 inline-flex items-center px-3 rounded-[6px] border border-line-2 bg-transparent text-fg-2 text-[12px] hover:bg-bg-2 shrink-0"
@@ -126,11 +210,60 @@ export function ModelsContent({
           </div>
         </form>
 
+        {/* Modality filter pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <span className="text-[11px] text-fg-3 font-medium uppercase mr-1">Type:</span>
+          <Link
+            href={pageUrl(q, providerFilter, "", 1)}
+            className={`shrink-0 h-7 px-3 inline-flex items-center rounded-full border text-[11px] font-medium transition-colors ${
+              !typeFilter
+                ? "bg-fg-0 text-bg-0 border-fg-0"
+                : "bg-transparent text-fg-2 border-line-2 hover:border-fg-2 hover:text-fg-0"
+            }`}
+          >
+            All
+          </Link>
+          <Link
+            href={pageUrl(q, providerFilter, "CHAT", 1)}
+            className={`shrink-0 h-7 px-3 inline-flex items-center gap-1.5 rounded-full border text-[11px] font-medium transition-colors ${
+              typeFilter === "CHAT"
+                ? "bg-sky-500/20 text-sky-400 border-sky-500 font-semibold"
+                : "bg-transparent text-fg-2 border-line-2 hover:border-fg-2 hover:text-fg-0"
+            }`}
+          >
+            <MessageSquare size={12} />
+            <span>Chat</span>
+          </Link>
+          <Link
+            href={pageUrl(q, providerFilter, "IMAGE", 1)}
+            className={`shrink-0 h-7 px-3 inline-flex items-center gap-1.5 rounded-full border text-[11px] font-medium transition-colors ${
+              typeFilter === "IMAGE"
+                ? "bg-emerald-500/20 text-emerald-400 border-emerald-500 font-semibold"
+                : "bg-transparent text-fg-2 border-line-2 hover:border-fg-2 hover:text-fg-0"
+            }`}
+          >
+            <ImageIcon size={12} />
+            <span>Image</span>
+          </Link>
+          <Link
+            href={pageUrl(q, providerFilter, "VIDEO", 1)}
+            className={`shrink-0 h-7 px-3 inline-flex items-center gap-1.5 rounded-full border text-[11px] font-medium transition-colors ${
+              typeFilter === "VIDEO"
+                ? "bg-purple-500/20 text-purple-400 border-purple-500 font-semibold"
+                : "bg-transparent text-fg-2 border-line-2 hover:border-fg-2 hover:text-fg-0"
+            }`}
+          >
+            <VideoIcon size={12} />
+            <span>Video</span>
+          </Link>
+        </div>
+
         {/* Provider filter pills */}
         {allProviders.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            <span className="text-[11px] text-fg-3 font-medium uppercase mr-1">Provider:</span>
             <Link
-              href={pageUrl(q, "", 1)}
+              href={pageUrl(q, "", typeFilter, 1)}
               className={`shrink-0 h-7 px-3 inline-flex items-center rounded-full border text-[11px] font-medium transition-colors ${
                 !providerFilter
                   ? "bg-fg-0 text-bg-0 border-fg-0"
@@ -142,7 +275,7 @@ export function ModelsContent({
             {allProviders.map(({ provider: p }) => (
               <Link
                 key={p}
-                href={pageUrl(q, p, 1)}
+                href={pageUrl(q, p, typeFilter, 1)}
                 className={`shrink-0 h-7 px-3 inline-flex items-center rounded-full border text-[11px] font-medium uppercase tracking-wide transition-colors ${
                   providerFilter === p
                     ? providerBadgeCls(p) + " font-semibold"
@@ -184,8 +317,9 @@ export function ModelsContent({
         <>
           {/* ── Desktop table ── */}
           <div className="hidden sm:block rounded-[10px] border border-line bg-bg-1 overflow-hidden">
-            <div className="grid grid-cols-[1fr_120px_180px_64px_130px_80px_176px] px-5 py-[10px] border-b border-line text-[11px] text-fg-2 uppercase tracking-[0.4px]">
+            <div className="grid grid-cols-[1fr_85px_110px_160px_60px_110px_100px_165px] px-5 py-[10px] border-b border-line text-[11px] text-fg-2 uppercase tracking-[0.4px] items-center">
               <div>{t("adminModels.colLabelModel")}</div>
+              <div>Type</div>
               <div>{t("adminModels.colProvider")}</div>
               <div>{t("adminModels.colCredentials")}</div>
               <div>{t("adminModels.colCredit")}</div>
@@ -199,12 +333,16 @@ export function ModelsContent({
               const credFields = getCredentialFields(m.provider);
               const filledCount = credFields.filter((f) => creds[f.key]).length;
               const totalRequired = credFields.filter((f) => f.required).length;
+              const modelType = m.type ?? "IMAGE";
+              const typeBadge = TYPE_CONFIG[modelType] ?? TYPE_CONFIG.IMAGE;
+              const TypeIcon = typeBadge.icon;
+
               return (
                 <div
                   key={m.id}
-                  className="grid grid-cols-[1fr_120px_180px_64px_130px_80px_176px] px-5 py-[12px] border-b border-line last:border-0 items-center"
+                  className="grid grid-cols-[1fr_85px_110px_160px_60px_110px_100px_165px] px-5 py-[12px] border-b border-line last:border-0 items-center"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 pr-2">
                     <div className="text-[13px] font-medium text-fg-0 truncate">{m.label}</div>
                     <div className="text-[11px] text-fg-3 mono truncate mt-0.5">
                       {getModelLabel(m.provider, m.modelId)}
@@ -212,11 +350,17 @@ export function ModelsContent({
                     </div>
                   </div>
                   <div>
+                    <span className={`inline-flex items-center gap-1 h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${typeBadge.cls}`}>
+                      <TypeIcon size={10} />
+                      <span>{typeBadge.label}</span>
+                    </span>
+                  </div>
+                  <div>
                     <span className={`inline-flex items-center h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${providerBadgeCls(m.provider)}`}>
                       {getProviderName(m.provider)}
                     </span>
                   </div>
-                  <div className="text-[11px] text-fg-2 space-y-0.5">
+                  <div className="text-[11px] text-fg-2 space-y-0.5 pr-2">
                     {credFields.length === 0 ? (
                       <span className="text-fg-4">—</span>
                     ) : filledCount === 0 ? (
@@ -225,7 +369,7 @@ export function ModelsContent({
                       credFields.map((f) => (
                         <div key={f.key} className="flex items-center gap-1">
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${creds[f.key] ? "bg-accent" : "bg-fg-4"}`} />
-                          <span className={creds[f.key] ? "text-fg-1" : "text-fg-4"}>
+                          <span className={creds[f.key] ? "text-fg-1 truncate" : "text-fg-4 truncate"}>
                             {f.label}
                             {creds[f.key] && (
                               <span className="ml-1 mono text-fg-3">
@@ -249,8 +393,8 @@ export function ModelsContent({
                   <div><StatusToggle modelId={m.id} isActive={m.isActive} /></div>
                   <div>
                     {m.isDefault ? (
-                      <span className="inline-flex h-[20px] px-[8px] items-center rounded-full bg-[#f59e0b]/10 text-[#f59e0b] border border-[#f59e0b]/20 text-[10px] font-medium uppercase tracking-wide">
-                        {t("adminModels.default")}
+                      <span className="inline-flex h-[20px] px-[7px] items-center rounded-full bg-[#f59e0b]/10 text-[#f59e0b] border border-[#f59e0b]/20 text-[9px] font-medium uppercase tracking-wide whitespace-nowrap">
+                        Default ({typeBadge.label})
                       </span>
                     ) : (
                       <span className="text-fg-4 text-[11px]">—</span>
@@ -283,6 +427,10 @@ export function ModelsContent({
               const credFields = getCredentialFields(m.provider);
               const filledCount = credFields.filter((f) => creds[f.key]).length;
               const totalRequired = credFields.filter((f) => f.required).length;
+              const modelType = m.type ?? "IMAGE";
+              const typeBadge = TYPE_CONFIG[modelType] ?? TYPE_CONFIG.IMAGE;
+              const TypeIcon = typeBadge.icon;
+
               return (
                 <div key={m.id} className="bg-bg-1 border border-line rounded-[12px] p-4 space-y-3">
                   {/* Top row: label + actions */}
@@ -308,8 +456,12 @@ export function ModelsContent({
                     </div>
                   </div>
 
-                  {/* Meta row: provider + credit + default */}
+                  {/* Meta row: type + provider + credit + default */}
                   <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`inline-flex items-center gap-1 h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${typeBadge.cls}`}>
+                      <TypeIcon size={10} />
+                      <span>{typeBadge.label}</span>
+                    </span>
                     <span className={`inline-flex items-center h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${providerBadgeCls(m.provider)}`}>
                       {getProviderName(m.provider)}
                     </span>
@@ -319,7 +471,7 @@ export function ModelsContent({
                     </span>
                     {m.isDefault && (
                       <span className="inline-flex h-[20px] px-[8px] items-center rounded-full bg-[#f59e0b]/10 text-[#f59e0b] border border-[#f59e0b]/20 text-[10px] font-medium uppercase tracking-wide">
-                        {t("adminModels.default")}
+                        Default ({typeBadge.label})
                       </span>
                     )}
                   </div>
@@ -370,7 +522,7 @@ export function ModelsContent({
               </div>
               <div className="flex items-center gap-1">
                 {page > 1 ? (
-                  <Link href={pageUrl(q, providerFilter, page - 1)} className="h-8 px-3 inline-flex items-center rounded-[6px] border border-line-2 bg-bg-2 text-fg-1 text-[12px] hover:bg-bg-3 transition-colors">
+                  <Link href={pageUrl(q, providerFilter, typeFilter, page - 1)} className="h-8 px-3 inline-flex items-center rounded-[6px] border border-line-2 bg-bg-2 text-fg-1 text-[12px] hover:bg-bg-3 transition-colors">
                     {t("adminModels.prev")}
                   </Link>
                 ) : (
@@ -387,14 +539,14 @@ export function ModelsContent({
                     p === "…" ? (
                       <span key={`ellipsis-${i}`} className="h-8 w-8 inline-flex items-center justify-center text-fg-3 text-[12px]">…</span>
                     ) : (
-                      <Link key={p} href={pageUrl(q, providerFilter, p as number)}
+                      <Link key={p} href={pageUrl(q, providerFilter, typeFilter, p as number)}
                         className={`h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[12px] font-medium transition-colors ${p === page ? "bg-accent text-[var(--accent-fg)]" : "border border-line-2 bg-bg-2 text-fg-1 hover:bg-bg-3"}`}>
                         {p}
                       </Link>
                     )
                   )}
                 {page < totalPages ? (
-                  <Link href={pageUrl(q, providerFilter, page + 1)} className="h-8 px-3 inline-flex items-center rounded-[6px] border border-line-2 bg-bg-2 text-fg-1 text-[12px] hover:bg-bg-3 transition-colors">
+                  <Link href={pageUrl(q, providerFilter, typeFilter, page + 1)} className="h-8 px-3 inline-flex items-center rounded-[6px] border border-line-2 bg-bg-2 text-fg-1 text-[12px] hover:bg-bg-3 transition-colors">
                     {t("adminModels.next")}
                   </Link>
                 ) : (

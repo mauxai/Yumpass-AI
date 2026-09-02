@@ -1,19 +1,28 @@
+enum ModelType {
+  CHAT
+  IMAGE
+  VIDEO
+}
+
 model AiModel {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   label     String
   provider  String
-  modelId   String   @map("model_id")
+  modelId   String    @map("model_id")
+  type      ModelType @default(IMAGE) @map("type")
   credentials Json?
-  isActive  Boolean  @default(true) @map("is_active")
-  isDefault Boolean  @default(false) @map("is_default")
-  notes       String?  @db.Text
-  creditCost  Int      @default(1) @map("credit_cost")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  isActive  Boolean   @default(true) @map("is_active")
+  isDefault Boolean   @default(false) @map("is_default")
+  notes       String?   @db.Text
+  creditCost  Int       @default(1) @map("credit_cost")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@index([provider])
   edits Edit[]
 
   @@index([isDefault])
+  @@index([type, isActive])
+  @@index([type, isDefault])
   @@map("ai_models")
 }

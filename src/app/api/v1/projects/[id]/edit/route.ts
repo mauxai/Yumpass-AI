@@ -140,12 +140,16 @@ async function handleEdit(req: Request, projectId: string) {
   if (parsed.data.aiModelId) {
     const model = await prisma.aiModel.findUnique({
       where: { id: parsed.data.aiModelId },
-      select: { creditCost: true, provider: true },
+      select: { creditCost: true, provider: true, type: true, isActive: true },
     });
-    if (model) {
-      creditCost = model.creditCost;
-      modelProvider = model.provider;
+    if (!model || !model.isActive) {
+      return NextResponse.json({ error: "Selected AI model is not available or inactive." }, { status: 400 });
     }
+    if (model.type !== "IMAGE") {
+      return NextResponse.json({ error: "The selected model cannot be used for image editing." }, { status: 400 });
+    }
+    creditCost = model.creditCost;
+    modelProvider = model.provider;
   }
 
   console.log("[edit POST] credits:", {

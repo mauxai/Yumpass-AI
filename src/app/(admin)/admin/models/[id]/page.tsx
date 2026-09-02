@@ -25,6 +25,7 @@ export default async function AdminModelViewPage({ params }: { params: { id: str
           label: model.label,
           provider: model.provider,
           modelId: model.modelId,
+          type: model.type,
           credentials: creds,
           creditCost: model.creditCost,
           isActive: model.isActive,

@@ -19,7 +19,7 @@ export default async function EditTemplatePage({ params }: { params: { id: strin
       orderBy: { name: "asc" },
     }),
     prisma.aiModel.findMany({
-      where: { isActive: true },
+      where: { isActive: true, type: "IMAGE" },
       select: { id: true, label: true, modelId: true, isDefault: true, provider: true },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
     }),

@@ -21,13 +21,14 @@ export async function resolveChatModel(requestedModelId?: string): Promise<Resol
         where: {
           OR: [{ id: requestedModelId }, { modelId: requestedModelId }],
           isActive: true,
+          type: "CHAT",
         },
       });
     }
 
     if (!dbModel) {
       dbModel = await prisma.aiModel.findFirst({
-        where: { isActive: true },
+        where: { isActive: true, type: "CHAT" },
         orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
       });
     }

@@ -26,10 +26,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "A prompt is required for video generation." }, { status: 400 });
     }
 
-    const modelDef = FAL_VIDEO_MODELS[modelKey];
-    if (!modelDef) {
-      return NextResponse.json({ error: `Invalid model key: ${modelKey}` }, { status: 400 });
+    // 0. Resolve model from DB or static definitions
+    const dbModel = await prisma.aiModel.findFirst({
+      where: {
+        OR: [{ id: modelKey }, { modelId: modelKey }],
+        isActive: true,
+        type: "VIDEO",
+      },
+    });
+
+    const falEntry = Object.entries(FAL_VIDEO_MODELS).find(
+      ([key, def]) => key === modelKey || def.id === modelKey || (dbModel && def.id === dbModel.modelId)
+    );
+
+    if (!falEntry) {
+      return NextResponse.json({ error: `Invalid or unsupported video model: ${modelKey}` }, { status: 400 });
     }
+
+    const [resolvedModelKey, modelDef] = falEntry;
+    const effectiveCreditCost = dbModel?.creditCost ?? modelDef.creditCost;
 
     if (sourceImageUrl && !modelDef.supportsI2V) {
       return NextResponse.json(
@@ -48,7 +63,7 @@ export async function POST(req: NextRequest) {
         aspectRatio,
         modelId: modelDef.id,
         duration: Number(duration) || 5,
-        creditCost: modelDef.creditCost,
+        creditCost: effectiveCreditCost,
         status: "PENDING",
       },
     });
@@ -56,7 +71,7 @@ export async function POST(req: NextRequest) {
     // 2. Deduct credits atomically
     const deductRes = await deductCreditsForVideo(
       userId,
-      modelDef.creditCost,
+      effectiveCreditCost,
       videoGen.id,
       modelDef.id
     );
@@ -75,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const falResult = await queueFalVideoGeneration({
-        modelKey,
+        modelKey: resolvedModelKey,
         prompt: prompt.trim(),
         negativePrompt: negativePrompt?.trim(),
         sourceImageUrl: sourceImageUrl?.trim(),
@@ -101,7 +116,7 @@ export async function POST(req: NextRequest) {
       // Auto refund credits if Fal dispatch fails
       await refundCreditsForVideo(
         userId,
-        modelDef.creditCost,
+        effectiveCreditCost,
         videoGen.id,
         "Fal queue dispatch failed"
       );

@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, ChevronDown, Info } from "lucide-react";
-import { getProviderList, getModelsForProvider, getCredentialFields } from "@/lib/ai-providers";
+import { Eye, EyeOff, ChevronDown, Info, MessageSquare, Image as ImageIcon, Video as VideoIcon } from "lucide-react";
+import { getProviderList, getModelsForProvider, getCredentialFields, getModelDefaultType, type ModelModality } from "@/lib/ai-providers";
 import { useT } from "@/lib/i18n";
 import type { ModelResult } from "./actions";
 
@@ -11,6 +11,7 @@ type FormValues = {
   label: string;
   provider: string;
   modelId: string;
+  type: ModelModality;
   credentials: Record<string, string>;
   notes: string;
   isActive: boolean;
@@ -34,6 +35,8 @@ export function ModelForm({ initial, action, submitLabel }: Props) {
 
   const [provider, setProvider] = useState(initial?.provider ?? "");
   const [modelId, setModelId] = useState(initial?.modelId ?? "");
+  const [type, setType] = useState<ModelModality>(initial?.type ?? "IMAGE");
+  const [manualTypeChanged, setManualTypeChanged] = useState(Boolean(initial?.type));
   const [label, setLabel] = useState(initial?.label ?? "");
   const [credentials, setCredentials] = useState<Record<string, string>>(
     initial?.credentials ?? {}
@@ -66,6 +69,15 @@ export function ModelForm({ initial, action, submitLabel }: Props) {
     if (!label || label === pName) {
       setLabel(`${pName} · ${mLabel}`);
     }
+    if (!manualTypeChanged) {
+      const defType = getModelDefaultType(provider, val);
+      setType(defType);
+    }
+  }
+
+  function handleTypeSelect(selectedType: ModelModality) {
+    setType(selectedType);
+    setManualTypeChanged(true);
   }
 
   function setCred(key: string, val: string) {
@@ -79,6 +91,7 @@ export function ModelForm({ initial, action, submitLabel }: Props) {
     fd.set("label", label);
     fd.set("provider", provider);
     fd.set("modelId", modelId);
+    fd.set("type", type);
     fd.set("notes", notes);
     fd.set("isActive", isActive ? "1" : "0");
     fd.set("isDefault", isDefault ? "1" : "0");
@@ -94,6 +107,54 @@ export function ModelForm({ initial, action, submitLabel }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-6">
+      {/* ── Modality Selector ────────────────────────── */}
+      <div>
+        <label className="block text-[12px] font-medium text-fg-1 mb-2">
+          Model Modality / Type
+        </label>
+        <div className="grid grid-cols-3 gap-2.5 max-w-xl">
+          <button
+            type="button"
+            onClick={() => handleTypeSelect("CHAT")}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[8px] border text-[13px] font-medium transition-all ${
+              type === "CHAT"
+                ? "bg-sky-500/15 border-sky-500 text-sky-400 shadow-sm"
+                : "bg-bg-2 border-line-2 text-fg-2 hover:text-fg-0 hover:bg-bg-3"
+            }`}
+          >
+            <MessageSquare size={15} />
+            <span>Chat 💬</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTypeSelect("IMAGE")}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[8px] border text-[13px] font-medium transition-all ${
+              type === "IMAGE"
+                ? "bg-emerald-500/15 border-emerald-500 text-emerald-400 shadow-sm"
+                : "bg-bg-2 border-line-2 text-fg-2 hover:text-fg-0 hover:bg-bg-3"
+            }`}
+          >
+            <ImageIcon size={15} />
+            <span>Image 🖼️</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTypeSelect("VIDEO")}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[8px] border text-[13px] font-medium transition-all ${
+              type === "VIDEO"
+                ? "bg-purple-500/15 border-purple-500 text-purple-400 shadow-sm"
+                : "bg-bg-2 border-line-2 text-fg-2 hover:text-fg-0 hover:bg-bg-3"
+            }`}
+          >
+            <VideoIcon size={15} />
+            <span>Video 🎬</span>
+          </button>
+        </div>
+        <FieldHint>
+          Select what application features this model powers (Chat assistant, photo generation & editing, or Fal video pipeline).
+        </FieldHint>
+      </div>
+
       {/* ── Provider + Model ─────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label={t("adminModels.fieldProvider")}>
@@ -223,8 +284,8 @@ export function ModelForm({ initial, action, submitLabel }: Props) {
         />
         <Toggle
           id="isDefault"
-          label={t("adminModels.defaultToggleLabel")}
-          description={t("adminModels.defaultToggleDesc")}
+          label={`${t("adminModels.defaultToggleLabel")} (${type})`}
+          description={`Automatically routes requests for ${type} tasks to this model unless overridden.`}
           checked={isDefault}
           onChange={setIsDefault}
         />

@@ -8,9 +8,11 @@ export type CredentialField = {
   hint?: string;
 };
 
+export type ModelModality = "CHAT" | "IMAGE" | "VIDEO";
+
 export type ProviderDefinition = {
   name: string;
-  models: readonly { id: string; label: string }[];
+  models: readonly { id: string; label: string; type: ModelModality }[];
   credentialFields: readonly CredentialField[];
 };
 
@@ -30,14 +32,14 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
     ],
     models: [
       // Gemini Chat & Multimodal
-      { id: "gemini-1.5-flash",             label: "Gemini 1.5 Flash (Chat & Multimodal)" },
-      { id: "gemini-1.5-pro",               label: "Gemini 1.5 Pro (Chat & Complex Reasoning)" },
+      { id: "gemini-1.5-flash",             label: "Gemini 1.5 Flash (Chat & Multimodal)",       type: "CHAT" },
+      { id: "gemini-1.5-pro",               label: "Gemini 1.5 Pro (Chat & Complex Reasoning)",   type: "CHAT" },
       // Gemini 3 — latest generation (image output via responseModalities: IMAGE)
-      { id: "gemini-3-pro-image-preview",   label: "Gemini 3 Pro Image — Preview" },
-      { id: "gemini-3.1-flash-image-preview", label: "Gemini 3.1 Flash Image — Preview" },
+      { id: "gemini-3-pro-image-preview",   label: "Gemini 3 Pro Image — Preview",               type: "IMAGE" },
+      { id: "gemini-3.1-flash-image-preview", label: "Gemini 3.1 Flash Image — Preview",         type: "IMAGE" },
       // Gemini 2.5 — state-of-the-art, conversational image editing
-      { id: "gemini-2.5-flash-image",         label: "Gemini 2.5 Flash Image (Recommended)" },
-      { id: "gemini-2.0-flash-exp",            label: "Gemini 2.0 Flash Experimental" },
+      { id: "gemini-2.5-flash-image",         label: "Gemini 2.5 Flash Image (Recommended)",      type: "IMAGE" },
+      { id: "gemini-2.0-flash-exp",            label: "Gemini 2.0 Flash Experimental",            type: "CHAT" },
     ],
   },
 
@@ -64,15 +66,15 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
     ],
     models: [
       // Chat & Reasoning Models
-      { id: "gpt-4o-mini",          label: "GPT-4o Mini (Fast Chat & Assistant)" },
-      { id: "gpt-4o",               label: "GPT-4o (Flagship Multimodal Chat)" },
+      { id: "gpt-4o-mini",          label: "GPT-4o Mini (Fast Chat & Assistant)", type: "CHAT" },
+      { id: "gpt-4o",               label: "GPT-4o (Flagship Multimodal Chat)",   type: "CHAT" },
       // GPT Image series — images.edit with multi-image input (our template flow)
-      { id: "gpt-image-2",          label: "GPT Image 2 (Recommended)" },
-      { id: "gpt-image-2-2026-04-21", label: "GPT Image 2 (Apr 2026)" },
-      { id: "gpt-image-1.5",        label: "GPT Image 1.5" },
-      { id: "gpt-image-1",          label: "GPT Image 1" },
-      { id: "gpt-image-1-mini",     label: "GPT Image 1 Mini" },
-      { id: "chatgpt-image-latest", label: "ChatGPT Image (Latest)" },
+      { id: "gpt-image-2",          label: "GPT Image 2 (Recommended)",           type: "IMAGE" },
+      { id: "gpt-image-2-2026-04-21", label: "GPT Image 2 (Apr 2026)",           type: "IMAGE" },
+      { id: "gpt-image-1.5",        label: "GPT Image 1.5",                       type: "IMAGE" },
+      { id: "gpt-image-1",          label: "GPT Image 1",                         type: "IMAGE" },
+      { id: "gpt-image-1-mini",     label: "GPT Image 1 Mini",                    type: "IMAGE" },
+      { id: "chatgpt-image-latest", label: "ChatGPT Image (Latest)",              type: "IMAGE" },
     ],
   },
 
@@ -90,10 +92,10 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
       },
     ],
     models: [
-      { id: "fal-ai/kling-video/v1.5/standard", label: "Kling 1.5 Standard (5s Video)" },
-      { id: "fal-ai/minimax-video",             label: "Minimax Hailuo Video (6s Video)" },
-      { id: "fal-ai/luma-dream-machine",        label: "Luma Dream Machine (5s Video)" },
-      { id: "fal-ai/wan-2.1/text-to-video",     label: "Wan 2.1 Video (5s Fast Video)" },
+      { id: "fal-ai/kling-video/v1.5/standard", label: "Kling 1.5 Standard (5s Video)", type: "VIDEO" },
+      { id: "fal-ai/minimax-video",             label: "Minimax Hailuo Video (6s Video)", type: "VIDEO" },
+      { id: "fal-ai/luma-dream-machine",        label: "Luma Dream Machine (5s Video)", type: "VIDEO" },
+      { id: "fal-ai/wan-2.1/text-to-video",     label: "Wan 2.1 Video (5s Fast Video)",   type: "VIDEO" },
     ],
   },
 
@@ -169,7 +171,7 @@ export const AI_PROVIDERS: Record<string, ProviderDefinition> = {
 
 export type ProviderId = keyof typeof AI_PROVIDERS;
 
-export type ModelEntry = { id: string; label: string };
+export type ModelEntry = { id: string; label: string; type: ModelModality };
 
 export function getProviderList() {
   return Object.entries(AI_PROVIDERS).map(([id, p]) => ({ id, name: p.name }));
@@ -177,6 +179,39 @@ export function getProviderList() {
 
 export function getModelsForProvider(providerId: string): ModelEntry[] {
   return [...(AI_PROVIDERS[providerId]?.models ?? [])];
+}
+
+export function getModelsByProviderAndType(providerId: string, type?: ModelModality): ModelEntry[] {
+  const models = getModelsForProvider(providerId);
+  if (!type) return models;
+  return models.filter((m) => m.type === type);
+}
+
+export function getModelDefaultType(providerId: string, modelId: string): ModelModality {
+  const models = getModelsForProvider(providerId);
+  const found = models.find((m) => m.id === modelId);
+  if (found?.type) return found.type;
+
+  // Fallback heuristic based on IDs
+  if (
+    modelId.includes("chat") ||
+    modelId.includes("gpt-4o") ||
+    modelId.startsWith("gemini-1.5") ||
+    modelId === "gemini-2.0-flash-exp"
+  ) {
+    return "CHAT";
+  }
+  if (
+    modelId.includes("fal") ||
+    modelId.includes("video") ||
+    modelId.includes("kling") ||
+    modelId.includes("luma") ||
+    modelId.includes("minimax") ||
+    modelId.includes("wan")
+  ) {
+    return "VIDEO";
+  }
+  return "IMAGE";
 }
 
 export function getCredentialFields(providerId: string): readonly CredentialField[] {

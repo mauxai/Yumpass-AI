@@ -20,12 +20,19 @@ function providerBadgeCls(p: string) {
   return PROVIDER_COLORS[p] ?? "bg-bg-3 text-fg-2 border-line-2";
 }
 
+const TYPE_CONFIG = {
+  CHAT:  { label: "Chat 💬",  cls: "bg-sky-500/10 text-sky-500 border-sky-500/20" },
+  IMAGE: { label: "Image 🖼️", cls: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
+  VIDEO: { label: "Video 🎬", cls: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
+};
+
 type Props = {
   model: {
     id: string;
     label: string;
     provider: string;
     modelId: string;
+    type?: "CHAT" | "IMAGE" | "VIDEO";
     credentials: Record<string, string> | null;
     creditCost: number;
     isActive: boolean;
@@ -42,6 +49,8 @@ type Props = {
 export function ModelViewContent({ model, credFields, filledCount, totalRequired }: Props) {
   const { t, lang } = useT();
   const creds = model.credentials ?? {};
+  const modelType = model.type ?? "IMAGE";
+  const typeBadge = TYPE_CONFIG[modelType] ?? TYPE_CONFIG.IMAGE;
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[780px] mx-auto">
@@ -58,12 +67,15 @@ export function ModelViewContent({ model, credFields, filledCount, totalRequired
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-[20px] sm:text-[22px] font-semibold text-fg-0 tracking-tight">{model.label}</h1>
+            <span className={`inline-flex items-center h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${typeBadge.cls}`}>
+              {typeBadge.label}
+            </span>
             <span className={`inline-flex items-center h-[20px] px-[8px] rounded-full border text-[10px] font-medium tracking-wide uppercase ${providerBadgeCls(model.provider)}`}>
               {getProviderName(model.provider)}
             </span>
             {model.isDefault && (
               <span className="inline-flex h-[20px] px-[8px] items-center rounded-full bg-[#f59e0b]/10 text-[#f59e0b] border border-[#f59e0b]/20 text-[10px] font-medium uppercase tracking-wide">
-                {t("adminModels.default")}
+                {t("adminModels.default")} ({modelType})
               </span>
             )}
           </div>
@@ -82,6 +94,7 @@ export function ModelViewContent({ model, credFields, filledCount, totalRequired
         {/* Model info */}
         <Card title={t("adminModels.modelInfo")} icon="cpu">
           <KV k={t("adminModels.kvLabel")}      v={model.label} />
+          <KV k="Modality / Type"               v={typeBadge.label} />
           <KV k={t("adminModels.kvProvider")}   v={getProviderName(model.provider)} />
           <KV k={t("adminModels.kvModelId")}    v={getModelLabel(model.provider, model.modelId)} mono />
           <KV k={t("adminModels.kvRawId")}      v={model.modelId} mono />

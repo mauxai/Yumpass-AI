@@ -64,6 +64,18 @@ export async function getFalKey(): Promise<string> {
   if (process.env.FAL_API_KEY) return process.env.FAL_API_KEY;
 
   try {
+    const { prisma } = await import("@/lib/prisma");
+    const videoModel = await prisma.aiModel.findFirst({
+      where: { isActive: true, type: "VIDEO" },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    });
+    const modelKey = (videoModel?.credentials as Record<string, string> | null)?.apiKey;
+    if (modelKey) return modelKey;
+  } catch {
+    // DB lookup fallback
+  }
+
+  try {
     const { getSetting } = await import("@/lib/settings");
     const dbKey = await getSetting("fal.apiKey");
     if (dbKey) return dbKey;
@@ -71,7 +83,7 @@ export async function getFalKey(): Promise<string> {
     // Settings DB lookup fallback
   }
 
-  throw new Error("FAL_KEY environment variable or database setting is not configured.");
+  throw new Error("FAL_KEY environment variable, database setting, or AI Model credential is not configured.");
 }
 
 export async function initFal() {

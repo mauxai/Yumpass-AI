@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { logAdminAction } from "@/lib/audit";
 import { getClientIp } from "@/lib/get-ip";
-import { AI_PROVIDERS, getCredentialFields } from "@/lib/ai-providers";
+import { AI_PROVIDERS, getCredentialFields, getModelDefaultType } from "@/lib/ai-providers";
+import { ModelType } from "@prisma/client";
 
 export type ModelResult = { ok: true } | { ok: false; error: string };
 
@@ -24,6 +25,7 @@ function validatePayload(fd: FormData): {
   label: string;
   provider: string;
   modelId: string;
+  type: ModelType;
   credentials: Record<string, string>;
   notes: string;
   isActive: boolean;
@@ -33,6 +35,7 @@ function validatePayload(fd: FormData): {
   const label = (fd.get("label") as string | null)?.trim() ?? "";
   const provider = (fd.get("provider") as string | null)?.trim() ?? "";
   const modelId = (fd.get("modelId") as string | null)?.trim() ?? "";
+  const rawType = (fd.get("type") as string | null)?.trim()?.toUpperCase() ?? "";
   const notes = (fd.get("notes") as string | null)?.trim() ?? "";
   const isActive = fd.get("isActive") === "1";
   const isDefault = fd.get("isDefault") === "1";
@@ -46,6 +49,10 @@ function validatePayload(fd: FormData): {
   if (!modelId || !models.some((m) => m.id === modelId))
     return { error: "Invalid model for the selected provider." };
 
+  const type: ModelType = (rawType === "CHAT" || rawType === "IMAGE" || rawType === "VIDEO")
+    ? (rawType as ModelType)
+    : getModelDefaultType(provider, modelId);
+
   const credentials = parseCredentials(fd, provider);
 
   // Check required credential fields
@@ -55,7 +62,7 @@ function validatePayload(fd: FormData): {
     }
   }
 
-  return { label, provider, modelId, credentials, notes, isActive, isDefault, creditCost };
+  return { label, provider, modelId, type, credentials, notes, isActive, isDefault, creditCost };
 }
 
 export async function createModel(fd: FormData): Promise<ModelResult> {
@@ -65,11 +72,14 @@ export async function createModel(fd: FormData): Promise<ModelResult> {
   const parsed = validatePayload(fd);
   if ("error" in parsed) return { ok: false, error: parsed.error };
 
-  const { label, provider, modelId, credentials, notes, isActive, isDefault, creditCost } = parsed;
+  const { label, provider, modelId, type, credentials, notes, isActive, isDefault, creditCost } = parsed;
   const ip = getClientIp();
 
   if (isDefault) {
-    await prisma.aiModel.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
+    await prisma.aiModel.updateMany({
+      where: { type, isDefault: true },
+      data: { isDefault: false },
+    });
   }
 
   const model = await prisma.aiModel.create({
@@ -77,6 +87,7 @@ export async function createModel(fd: FormData): Promise<ModelResult> {
       label,
       provider,
       modelId,
+      type,
       credentials: Object.keys(credentials).length > 0 ? credentials : undefined,
       notes: notes || null,
       isActive,
@@ -89,7 +100,7 @@ export async function createModel(fd: FormData): Promise<ModelResult> {
     ip,
     targetType: "model",
     targetId: model.id,
-    after: { label, provider, modelId, isActive, isDefault },
+    after: { label, provider, modelId, type, isActive, isDefault },
   });
 
   revalidatePath("/admin/models");
@@ -106,11 +117,14 @@ export async function updateModel(id: string, fd: FormData): Promise<ModelResult
   const parsed = validatePayload(fd);
   if ("error" in parsed) return { ok: false, error: parsed.error };
 
-  const { label, provider, modelId, credentials, notes, isActive, isDefault, creditCost } = parsed;
+  const { label, provider, modelId, type, credentials, notes, isActive, isDefault, creditCost } = parsed;
   const ip = getClientIp();
 
-  if (isDefault && !existing.isDefault) {
-    await prisma.aiModel.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
+  if (isDefault) {
+    await prisma.aiModel.updateMany({
+      where: { type, isDefault: true, id: { not: id } },
+      data: { isDefault: false },
+    });
   }
 
   // Merge: keep existing creds for fields not submitted (allows partial update)
@@ -123,6 +137,7 @@ export async function updateModel(id: string, fd: FormData): Promise<ModelResult
       label,
       provider,
       modelId,
+      type,
       credentials: Object.keys(mergedCreds).length > 0 ? mergedCreds : undefined,
       notes: notes || null,
       isActive,
@@ -135,8 +150,8 @@ export async function updateModel(id: string, fd: FormData): Promise<ModelResult
     ip,
     targetType: "model",
     targetId: id,
-    before: { label: existing.label, provider: existing.provider, modelId: existing.modelId },
-    after: { label, provider, modelId, isActive, isDefault },
+    before: { label: existing.label, provider: existing.provider, modelId: existing.modelId, type: existing.type },
+    after: { label, provider, modelId, type, isActive, isDefault },
   });
 
   revalidatePath("/admin/models");
@@ -156,7 +171,7 @@ export async function deleteModel(id: string): Promise<ModelResult> {
     ip: getClientIp(),
     targetType: "model",
     targetId: id,
-    before: { label: existing.label, provider: existing.provider, modelId: existing.modelId },
+    before: { label: existing.label, provider: existing.provider, modelId: existing.modelId, type: existing.type },
   });
 
   revalidatePath("/admin/models");
@@ -176,8 +191,29 @@ export async function setDefaultModel(id: string): Promise<ModelResult> {
   const admin = await requireAdmin();
   if (!admin) return { ok: false, error: "Not authorized." };
 
-  await prisma.aiModel.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
-  await prisma.aiModel.update({ where: { id }, data: { isDefault: true } });
+  const target = await prisma.aiModel.findUnique({ where: { id } });
+  if (!target) return { ok: false, error: "Model not found." };
+
+  if (!target.isActive) {
+    return { ok: false, error: "Cannot set an inactive model as default. Please activate it first." };
+  }
+
+  await prisma.aiModel.updateMany({
+    where: { type: target.type, isDefault: true },
+    data: { isDefault: false },
+  });
+  await prisma.aiModel.update({
+    where: { id },
+    data: { isDefault: true },
+  });
+
+  await logAdminAction(admin.id, "MODEL_UPDATE", {
+    ip: getClientIp(),
+    targetType: "model",
+    targetId: id,
+    after: { label: target.label, type: target.type, isDefault: true },
+  });
+
   revalidatePath("/admin/models");
   return { ok: true };
 }

@@ -22,6 +22,7 @@ export default async function EditModelPage({ params }: { params: { id: string }
         label: model.label,
         provider: model.provider,
         modelId: model.modelId,
+        type: model.type,
         credentials: (model.credentials as Record<string, string> | null) ?? {},
         notes: model.notes ?? "",
         isActive: model.isActive,

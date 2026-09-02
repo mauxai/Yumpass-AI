@@ -10,6 +10,7 @@ type InitialValues = {
   label: string;
   provider: string;
   modelId: string;
+  type?: "CHAT" | "IMAGE" | "VIDEO";
   credentials: Record<string, string>;
   notes: string;
   isActive: boolean;

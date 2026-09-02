@@ -14,16 +14,25 @@ export const dynamic = "force-dynamic";
  *       200:
  *         description: List of active AI models
  */
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const rawType = searchParams.get("type")?.trim().toUpperCase();
+    const typeFilter = rawType === "CHAT" || rawType === "IMAGE" || rawType === "VIDEO" ? (rawType as any) : undefined;
+
     const models = await prisma.aiModel.findMany({
-      where: { isActive: true },
-      orderBy: { label: "asc" },
+      where: {
+        isActive: true,
+        ...(typeFilter ? { type: typeFilter } : {}),
+      },
+      orderBy: [{ isDefault: "desc" }, { label: "asc" }],
       select: {
         id:         true,
         label:      true,
         provider:   true,
         modelId:    true,
+        type:       true,
+        isDefault:  true,
         creditCost: true,
       },
     });

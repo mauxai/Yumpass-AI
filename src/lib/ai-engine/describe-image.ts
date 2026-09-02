@@ -94,7 +94,7 @@ async function describeWithGoogle(
 
   if (!googleModel) {
     googleModel = await prisma.aiModel.findFirst({
-      where: { provider: "google", isActive: true },
+      where: { provider: "google", isActive: true, type: "IMAGE" },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
     });
   }

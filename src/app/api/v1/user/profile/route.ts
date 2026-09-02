@@ -201,3 +201,32 @@ export async function POST(req: Request) {
     return handleApiError(err);
   }
 }
+
+/**
+ * @openapi
+ * /api/user/profile:
+ *   delete:
+ *     summary: Delete current user account and associated data
+ *     tags: [User]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         description: Account successfully deleted
+ *       401:
+ *         description: Unauthorized
+ */
+export async function DELETE(req: Request) {
+  try {
+    const userId = await requireUserId(req);
+    if (!userId) return unauthorized();
+
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    return NextResponse.json({ success: true, message: "Account deleted successfully." });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+

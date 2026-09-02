@@ -69,7 +69,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
       getSettingsMap().catch(() => ({})),
       prisma.aiModel
         ?.findMany({
-          where: { isActive: true },
+          where: { isActive: true, type: "CHAT" },
           select: {
             id: true,
             label: true,
