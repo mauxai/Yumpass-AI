@@ -32,8 +32,8 @@ export async function POST(req: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // If conversationId provided, verify ownership or create on the fly
-    let activeConversationId = conversationIdParam;
+    // If conversationId provided, verify ownership
+    let activeConversationId: string | null = conversationIdParam || null;
     if (activeConversationId) {
       const conv = await prisma.conversation.findFirst({
         where: { id: activeConversationId, userId },
@@ -41,16 +41,6 @@ export async function POST(req: Request) {
       if (!conv) {
         activeConversationId = null;
       }
-    }
-
-    if (!activeConversationId) {
-      const newConv = await prisma.conversation.create({
-        data: {
-          userId,
-          title: `Chat with ${file.name.slice(0, 30)}`,
-        },
-      });
-      activeConversationId = newConv.id;
     }
 
     // Save file locally in public/uploads/documents/

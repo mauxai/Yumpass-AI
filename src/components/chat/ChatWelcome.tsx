@@ -83,32 +83,61 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
   },
 ];
 
+export interface CustomPrompt {
+  title: string;
+  prompt: string;
+  category?: string;
+  badge?: string;
+}
+
 interface ChatWelcomeProps {
   onSelectPrompt: (promptText: string) => void;
   userName?: string;
+  brand?: { name: string; logo: string; slogan?: string };
+  customPrompts?: CustomPrompt[];
 }
 
-export function ChatWelcome({ onSelectPrompt, userName }: ChatWelcomeProps) {
+export function ChatWelcome({
+  onSelectPrompt,
+  userName,
+  brand = { name: "Assam AI", logo: "", slogan: "" },
+  customPrompts,
+}: ChatWelcomeProps) {
+  const brandName = brand.name || "Assam AI";
+  const brandSlogan =
+    brand.slogan ||
+    "Your intelligent conversational assistant for Assam governance, citizen services, tourism, education, culture, and instant multilingual document analysis.";
+
+  const activePrompts: QuickPromptCard[] =
+    customPrompts && customPrompts.length > 0
+      ? customPrompts.map((cp) => ({
+          icon: <Sparkles className="w-5 h-5 text-accent" />,
+          category: cp.category || "General",
+          title: cp.title,
+          prompt: cp.prompt,
+          badge: cp.badge,
+        }))
+      : QUICK_PROMPTS;
+
   return (
     <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto px-4 py-8 text-center animate-in fade-in zoom-in-95 duration-300">
       {/* Brand Hero */}
       <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-semibold mb-6 shadow-sm">
         <Sparkles className="w-3.5 h-3.5" />
-        <span>ASSAM AI • Powered by Yumpass</span>
+        <span>{brandName.toUpperCase()} • AI Assistant</span>
       </div>
 
       <h1 className="text-3xl sm:text-4xl font-extrabold text-fg-0 tracking-tight mb-3">
-        {userName ? `Namaskar, ${userName}!` : "Namaskar! How can Assam AI help you today?"}
+        {userName ? `Namaskar, ${userName}!` : `Namaskar! How can ${brandName} help you today?`}
       </h1>
 
       <p className="text-fg-2 text-sm sm:text-base max-w-xl mb-10 leading-relaxed">
-        Your intelligent conversational assistant for Assam governance, citizen services, tourism,
-        education, culture, and instant multilingual document analysis.
+        {brandSlogan}
       </p>
 
-      {/* 8 Category Cards Grid */}
+      {/* Category Cards Grid */}
       <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
-        {QUICK_PROMPTS.map((item, idx) => (
+        {activePrompts.map((item, idx) => (
           <button
             key={idx}
             onClick={() => onSelectPrompt(item.prompt)}

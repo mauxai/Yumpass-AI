@@ -41,9 +41,10 @@ export interface ChatMessage {
 interface ChatMessageItemProps {
   message: ChatMessage;
   onRetry?: () => void;
+  assistantName?: string;
 }
 
-export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
+export function ChatMessageItem({ message, onRetry, assistantName = "Assam AI" }: ChatMessageItemProps) {
   const isUser = message.role === "user";
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
@@ -52,6 +53,20 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
     await navigator.clipboard.writeText(message.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleFeedback = async (nextRating: "up" | "down") => {
+    const updated = feedback === nextRating ? null : nextRating;
+    setFeedback(updated);
+    try {
+      await fetch("/api/v1/chat/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: message.id, rating: updated }),
+      });
+    } catch (e) {
+      console.warn("[ChatMessageItem] Failed to persist feedback:", e);
+    }
   };
 
   const formatFileSize = (bytes: number) => {
@@ -85,7 +100,7 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
           {/* Header Label */}
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-fg-0">
-              {isUser ? "You" : "Assam AI"}
+              {isUser ? "You" : assistantName}
             </span>
 
             {/* Actions for Assistant */}
@@ -108,7 +123,7 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
                   </button>
                 )}
                 <button
-                  onClick={() => setFeedback(feedback === "up" ? null : "up")}
+                  onClick={() => handleFeedback("up")}
                   title="Helpful"
                   className={`p-1 rounded hover:bg-bg-2 transition-colors ${
                     feedback === "up" ? "text-emerald-400" : "text-fg-3 hover:text-fg-1"
@@ -117,7 +132,7 @@ export function ChatMessageItem({ message, onRetry }: ChatMessageItemProps) {
                   <ThumbsUp className="w-3.5 h-3.5" />
                 </button>
                 <button
-                  onClick={() => setFeedback(feedback === "down" ? null : "down")}
+                  onClick={() => handleFeedback("down")}
                   title="Not helpful"
                   className={`p-1 rounded hover:bg-bg-2 transition-colors ${
                     feedback === "down" ? "text-red-400" : "text-fg-3 hover:text-fg-1"

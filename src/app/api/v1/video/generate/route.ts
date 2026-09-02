@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { requireUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { queueFalVideoGeneration, FAL_VIDEO_MODELS } from "@/lib/fal";
 import { deductCreditsForVideo, refundCreditsForVideo } from "@/lib/video-credits";
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    const userId = (session?.user as any)?.id || (session as any)?.uid;
+    const userId = await requireUserId(req);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

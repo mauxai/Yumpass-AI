@@ -29,6 +29,7 @@ interface ChatInputProps {
   disabled?: boolean;
   activeConversationId?: string | null;
   placeholder?: string;
+  brandName?: string;
 }
 
 export function ChatInput({
@@ -37,8 +38,11 @@ export function ChatInput({
   isStreaming = false,
   disabled = false,
   activeConversationId,
-  placeholder = "Message Assam AI... (Ask about Sewa Setu, Kaziranga, APSC, or upload a document)",
+  placeholder,
+  brandName = "Assam AI",
 }: ChatInputProps) {
+  const defaultPlaceholder =
+    placeholder || `Message ${brandName}... (Ask about Sewa Setu, Kaziranga, APSC, or upload a document)`;
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [isListening, setIsListening] = useState(false);
@@ -236,7 +240,7 @@ export function ChatInput({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={defaultPlaceholder}
           rows={1}
           disabled={disabled}
           className="w-full bg-transparent px-4 py-3 text-[14px] text-fg-0 placeholder:text-fg-3 focus:outline-none resize-none min-h-[48px] max-h-[200px]"
@@ -305,7 +309,7 @@ export function ChatInput({
 
       {/* Disclaimers & Info */}
       <div className="mt-2 text-center text-[11px] text-fg-3">
-        Assam AI may produce inaccurate information. Verify official details on{" "}
+        {brandName} may produce inaccurate information. Verify official details on{" "}
         <a
           href="https://sewasetu.assam.gov.in"
           target="_blank"

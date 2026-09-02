@@ -12,9 +12,17 @@ export interface FormattedChatMessage {
   content: string;
 }
 
+export interface ImageAttachmentData {
+  id: string;
+  fileName: string;
+  fileType: string;
+  storagePath: string;
+}
+
 export interface ConversationContextResult {
   historyMessages: FormattedChatMessage[];
   documentContext: string;
+  imageAttachments: ImageAttachmentData[];
   estimatedTokens: number;
 }
 
@@ -39,19 +47,40 @@ export async function buildConversationContext(
     maxHistoryTokens = 3500,
   } = options;
 
-  // 1. Load document attachments
+  // 1. Load document attachments & image attachments
   let documentContext = "";
+  const imageAttachments: ImageAttachmentData[] = [];
+
   if (attachmentIds.length > 0) {
     const attachments = await prisma.attachment.findMany({
       where: {
         id: { in: attachmentIds },
-        conversationId,
       },
-      select: { fileName: true, parsedContent: true },
+      select: {
+        id: true,
+        fileName: true,
+        fileType: true,
+        storagePath: true,
+        parsedContent: true,
+      },
     });
 
+    const isImage = (mime: string, name: string) =>
+      mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
+
+    for (const att of attachments) {
+      if (isImage(att.fileType || "", att.fileName)) {
+        imageAttachments.push({
+          id: att.id,
+          fileName: att.fileName,
+          fileType: att.fileType,
+          storagePath: att.storagePath,
+        });
+      }
+    }
+
     const docSnippets = attachments
-      .filter((a) => a.parsedContent && a.parsedContent.trim().length > 0)
+      .filter((a) => !isImage(a.fileType || "", a.fileName) && a.parsedContent && a.parsedContent.trim().length > 0)
       .map((a) => `[Document: ${a.fileName}]\n${a.parsedContent?.trim()}`);
 
     if (docSnippets.length > 0) {
@@ -105,6 +134,7 @@ export async function buildConversationContext(
   return {
     historyMessages,
     documentContext,
+    imageAttachments,
     estimatedTokens: runningTokenCount + estimateTokens(documentContext),
   };
 }

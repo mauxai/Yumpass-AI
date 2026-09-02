@@ -19,6 +19,14 @@ import { ChatMessageList } from "./ChatMessageList";
 import { ChatInput, PendingAttachment } from "./ChatInput";
 import { ChatMessage } from "./ChatMessageItem";
 
+export interface AvailableModel {
+  id: string;
+  name: string;
+  modelId: string;
+  provider: string;
+  isDefault?: boolean;
+}
+
 interface ChatInterfaceProps {
   initialConversations: ConversationItem[];
   initialConversationId?: string | null;
@@ -30,6 +38,8 @@ interface ChatInterfaceProps {
   credits?: { used: number; total: number };
   role?: string;
   activeLanguages?: Array<{ code: string; name: string }>;
+  availableModels?: AvailableModel[];
+  customPrompts?: Array<{ title: string; prompt: string; category?: string; badge?: string }>;
   brand?: { name: string; logo: string; slogan?: string };
 }
 
@@ -44,6 +54,8 @@ export function ChatInterface({
   credits = { used: 0, total: 10 },
   role = "user",
   activeLanguages = [],
+  availableModels = [],
+  customPrompts = [],
   brand = { name: "Assam AI", logo: "", slogan: "" },
 }: ChatInterfaceProps) {
   const router = useRouter();
@@ -57,7 +69,10 @@ export function ChatInterface({
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [isStreaming, setIsStreaming] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<string>("auto");
-  const [selectedModel, setSelectedModel] = useState<string>("gpt-4o-mini");
+  const [selectedModel, setSelectedModel] = useState<string>(() => {
+    const def = availableModels.find((m) => m.isDefault);
+    return def ? def.modelId : availableModels[0]?.modelId || "gpt-4o-mini";
+  });
   const [userCredits, setUserCredits] = useState(credits);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -65,14 +80,16 @@ export function ChatInterface({
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Load conversation details when switching chats
-  const loadConversation = useCallback(async (id: string) => {
+  const loadConversation = useCallback(async (id: string, updateUrl = true) => {
     try {
       setActiveConversationId(id);
       const res = await fetch(`/api/v1/conversations/${id}`);
       const data = await res.json();
       if (data.success && data.conversation) {
         setConversationTitle(data.conversation.title);
-        setSelectedModel(data.conversation.model || "gpt-4o-mini");
+        if (data.conversation.model) {
+          setSelectedModel(data.conversation.model);
+        }
         setMessages(
           data.conversation.messages.map((m: any) => ({
             id: m.id,
@@ -83,19 +100,38 @@ export function ChatInterface({
             createdAt: m.createdAt,
           })),
         );
-        window.history.pushState(null, "", `/c/${id}`);
+        if (updateUrl && window.location.pathname !== `/c/${id}`) {
+          window.history.pushState(null, "", `/c/${id}`);
+        }
       }
     } catch (err) {
       console.error("Failed to load conversation:", err);
     }
   }, []);
 
-  const handleNewChat = () => {
+  const handleNewChat = (updateUrl = true) => {
     setActiveConversationId(null);
     setConversationTitle("New Chat");
     setMessages([]);
-    window.history.pushState(null, "", "/");
+    if (updateUrl && window.location.pathname !== "/") {
+      window.history.pushState(null, "", "/");
+    }
   };
+
+  // Sync state on browser Back/Forward navigation (1.7)
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      const match = path.match(/^\/c\/([^/]+)$/);
+      if (match && match[1]) {
+        loadConversation(match[1], false);
+      } else if (path === "/" || path === "") {
+        handleNewChat(false);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [loadConversation]);
 
   // Rename conversation
   const handleRenameConversation = async (id: string, newTitle: string) => {
@@ -153,144 +189,107 @@ export function ChatInterface({
     }
   };
 
-  // Send message & stream response
-  const handleSendMessage = async (text: string, attachments: PendingAttachment[]) => {
-    if ((!text.trim() && attachments.length === 0) || isStreaming) return;
-
-    const attachmentIds = attachments.map((a) => a.id);
-    const userMsgId = `user-${Date.now()}`;
-    const assistantMsgId = `asst-${Date.now()}`;
-
-    const userMessageObj: ChatMessage = {
-      id: userMsgId,
-      role: "user",
-      content: text,
-      attachments: attachments.map((a) => ({
-        id: a.id,
-        fileName: a.fileName,
-        fileType: a.fileType,
-        fileSize: a.fileSize,
-        storagePath: a.storagePath || "",
-      })),
-      createdAt: new Date().toISOString(),
-    };
-
-    const initialAssistantObj: ChatMessage = {
-      id: assistantMsgId,
-      role: "assistant",
-      content: "",
-      isStreaming: true,
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, userMessageObj, initialAssistantObj]);
-    setIsStreaming(true);
-
-    // Abort controller
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+  // SSE Stream Consumer with buffer frame handling (1.5)
+  const consumeSSEStream = async (
+    reader: ReadableStreamDefaultReader<Uint8Array>,
+    assistantMsgId: string,
+    isFirstMessageInNewChat = false,
+  ) => {
+    const decoder = new TextDecoder();
+    let streamText = "";
+    let resolvedConvId = activeConversationId;
+    let buffer = "";
 
     try {
-      const res = await fetch("/api/v1/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          conversationId: activeConversationId || undefined,
-          message: text,
-          model: selectedModel,
-          language: selectedLanguage,
-          attachmentIds,
-        }),
-      });
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || `Server responded with ${res.status}`);
-      }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n\n");
+        buffer = lines.pop() || ""; // Keep incomplete trailing fragment in buffer
 
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-      let streamText = "";
-      let resolvedConvId = activeConversationId;
-      let isFirstMessageInNewChat = false;
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
 
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n\n");
-
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            try {
-              const data = JSON.parse(line.slice(6));
-
-              if (data.type === "meta") {
-                resolvedConvId = data.conversationId;
-                if (!activeConversationId) {
-                  setActiveConversationId(data.conversationId);
-                  window.history.pushState(null, "", `/c/${data.conversationId}`);
-                  isFirstMessageInNewChat = true;
-                }
-              } else if (data.type === "token") {
-                streamText += data.text;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId
-                      ? { ...m, content: streamText, isSearching: false }
-                      : m,
-                  ),
-                );
-              } else if (data.type === "tool_start") {
-                if (data.toolName === "web_search") {
-                  const queryArg = (data.input as any)?.query || "";
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMsgId
-                        ? { ...m, isSearching: true, searchQuery: queryArg }
-                        : m,
-                    ),
-                  );
-                }
-              } else if (data.type === "tool_end") {
-                if (data.toolName === "web_search") {
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMsgId ? { ...m, isSearching: false } : m,
-                    ),
-                  );
-                }
-              } else if (data.type === "sources") {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId ? { ...m, sources: data.citations } : m,
-                  ),
-                );
-              } else if (data.type === "done") {
-                if (data.creditsRemaining !== undefined) {
-                  setUserCredits((prev) => ({
-                    ...prev,
-                    used: prev.total - data.creditsRemaining,
-                  }));
-                }
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId
-                      ? { ...m, id: data.messageId || m.id, isStreaming: false, isSearching: false }
-                      : m,
-                  ),
-                );
-              } else if (data.type === "error") {
-                throw new Error(data.error);
+            if (data.type === "meta") {
+              resolvedConvId = data.conversationId;
+              if (!activeConversationId) {
+                setActiveConversationId(data.conversationId);
+                window.history.pushState(null, "", `/c/${data.conversationId}`);
               }
-            } catch (jsonErr) {
-              // Ignore partial JSON parse errors
+            } else if (data.type === "token") {
+              streamText += data.text;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, content: streamText, isSearching: false }
+                    : m,
+                ),
+              );
+            } else if (data.type === "tool_start") {
+              if (data.toolName === "web_search") {
+                const queryArg = (data.input as any)?.query || "";
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantMsgId
+                      ? { ...m, isSearching: true, searchQuery: queryArg }
+                      : m,
+                  ),
+                );
+              }
+            } else if (data.type === "tool_end") {
+              if (data.toolName === "web_search") {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantMsgId ? { ...m, isSearching: false } : m,
+                  ),
+                );
+              }
+            } else if (data.type === "sources") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId ? { ...m, sources: data.citations } : m,
+                ),
+              );
+            } else if (data.type === "done") {
+              if (data.creditsRemaining !== undefined) {
+                setUserCredits((prev) => ({
+                  ...prev,
+                  used: prev.total - data.creditsRemaining,
+                }));
+              }
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, id: data.messageId || m.id, isStreaming: false, isSearching: false }
+                    : m,
+                ),
+              );
+            } else if (data.type === "error") {
+              throw new Error(data.error);
             }
+          } catch (jsonErr) {
+            // Ignore incomplete JSON chunks
           }
         }
+      }
+
+      // Check any leftover in buffer
+      if (buffer.startsWith("data: ")) {
+        try {
+          const data = JSON.parse(buffer.slice(6).trim());
+          if (data.type === "token") {
+            streamText += data.text;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, content: streamText } : m,
+              ),
+            );
+          }
+        } catch {}
       }
 
       // If new conversation, trigger title generation and refresh list
@@ -337,6 +336,160 @@ export function ChatInterface({
     }
   };
 
+  // Send message & stream response
+  const handleSendMessage = async (text: string, attachments: PendingAttachment[]) => {
+    if ((!text.trim() && attachments.length === 0) || isStreaming) return;
+
+    const attachmentIds = attachments.map((a) => a.id);
+    const userMsgId = `user-${Date.now()}`;
+    const assistantMsgId = `asst-${Date.now()}`;
+
+    const userMessageObj: ChatMessage = {
+      id: userMsgId,
+      role: "user",
+      content: text,
+      attachments: attachments.map((a) => ({
+        id: a.id,
+        fileName: a.fileName,
+        fileType: a.fileType,
+        fileSize: a.fileSize,
+        storagePath: a.storagePath || "",
+      })),
+      createdAt: new Date().toISOString(),
+    };
+
+    const initialAssistantObj: ChatMessage = {
+      id: assistantMsgId,
+      role: "assistant",
+      content: "",
+      isStreaming: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMessageObj, initialAssistantObj]);
+    setIsStreaming(true);
+
+    const isFirstMessage = !activeConversationId;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const res = await fetch("/api/v1/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          conversationId: activeConversationId || undefined,
+          message: text,
+          model: selectedModel,
+          language: selectedLanguage,
+          attachmentIds,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || `Server responded with ${res.status}`);
+      }
+
+      const reader = res.body?.getReader();
+      if (reader) {
+        await consumeSSEStream(reader, assistantMsgId, isFirstMessage);
+      }
+    } catch (err: unknown) {
+      if ((err as Error).name !== "AbortError") {
+        const errorMsg = (err as Error).message || "An error occurred while generating response.";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  content: `⚠️ **Error:** ${errorMsg}`,
+                  isStreaming: false,
+                }
+              : m,
+          ),
+        );
+      }
+      setIsStreaming(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  // Retry / Regenerate without duplicate user bubble or losing attachments (1.2)
+  const handleRetry = async (assistantMsgId: string) => {
+    if (isStreaming) return;
+    const asstIdx = messages.findIndex((m) => m.id === assistantMsgId);
+    if (asstIdx < 1) return;
+
+    let userMsg: ChatMessage | null = null;
+    for (let i = asstIdx - 1; i >= 0; i--) {
+      if (messages[i].role === "user") {
+        userMsg = messages[i];
+        break;
+      }
+    }
+    if (!userMsg) return;
+
+    const retryAttachmentIds = (userMsg.attachments || []).map((a) => a.id);
+    const promptText = userMsg.content;
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === assistantMsgId
+          ? { ...m, content: "", isStreaming: true, isSearching: false, sources: null }
+          : m,
+      ),
+    );
+    setIsStreaming(true);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const res = await fetch("/api/v1/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          conversationId: activeConversationId || undefined,
+          message: promptText,
+          model: selectedModel,
+          language: selectedLanguage,
+          attachmentIds: retryAttachmentIds,
+          regenerateMessageId: assistantMsgId,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || `Server responded with ${res.status}`);
+      }
+
+      const reader = res.body?.getReader();
+      if (reader) {
+        await consumeSSEStream(reader, assistantMsgId, false);
+      }
+    } catch (err: unknown) {
+      if ((err as Error).name !== "AbortError") {
+        const errorMsg = (err as Error).message || "An error occurred while regenerating response.";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  content: `⚠️ **Error:** ${errorMsg}`,
+                  isStreaming: false,
+                }
+              : m,
+          ),
+        );
+      }
+      setIsStreaming(false);
+      abortControllerRef.current = null;
+    }
+  };
+
   // Stop Generation
   const handleStopGeneration = () => {
     if (abortControllerRef.current) {
@@ -348,14 +501,15 @@ export function ChatInterface({
     }
   };
 
-  // Export conversation
+  // Export conversation with dynamic branding (2.5)
   const handleExport = (format: "md" | "txt") => {
     if (messages.length === 0) return;
 
-    let content = `# ${conversationTitle}\nExported from Assam AI (Powered by Yumpass)\nDate: ${new Date().toLocaleString()}\n\n---\n\n`;
+    const brandName = brand.name || "Assam AI";
+    let content = `# ${conversationTitle}\nExported from ${brandName}\nDate: ${new Date().toLocaleString()}\n\n---\n\n`;
 
     for (const msg of messages) {
-      const sender = msg.role === "user" ? "User" : "Assam AI";
+      const sender = msg.role === "user" ? "User" : brandName;
       content += `### ${sender}:\n${msg.content}\n\n`;
     }
 
@@ -367,6 +521,8 @@ export function ChatInterface({
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const brandName = brand.name || "Assam AI";
 
   return (
     <div className="flex h-screen w-full bg-bg-0 text-fg-0 overflow-hidden">
@@ -382,8 +538,8 @@ export function ChatInterface({
         brand={brand}
         conversations={conversations}
         activeConversationId={activeConversationId}
-        onSelectConversation={loadConversation}
-        onNewChat={handleNewChat}
+        onSelectConversation={(id) => loadConversation(id, true)}
+        onNewChat={() => handleNewChat(true)}
         onRenameConversation={handleRenameConversation}
         onDeleteConversation={handleDeleteConversation}
         onTogglePin={handleTogglePin}
@@ -406,40 +562,60 @@ export function ChatInterface({
 
             {/* Conversation Title */}
             <div className="min-w-0 flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-fg-0 truncate max-w-[200px] sm:max-w-[320px]">
+              <h2 className="text-sm font-semibold text-fg-0 truncate max-w-[160px] sm:max-w-[320px]">
                 {conversationTitle}
               </h2>
             </div>
           </div>
 
-          {/* Right Controls: Language + Model + Export */}
+          {/* Right Controls: Language + Model + Export (Mobile Accessible 2.3, 2.4) */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Language Switcher */}
+            {/* Language Switcher (Dynamic Languages 2.4) */}
             <div className="relative">
               <select
                 value={selectedLanguage}
                 onChange={(e) => setSelectedLanguage(e.target.value)}
-                className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer"
+                className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer max-w-[110px] sm:max-w-[150px] truncate"
               >
-                <option value="auto">Auto Detect (স্বয়ংক্রিয়)</option>
-                <option value="as">অসমীয়া (Assamese)</option>
-                <option value="hi">हिंदी (Hindi)</option>
-                <option value="en">English</option>
+                <option value="auto">Auto Detect</option>
+                {activeLanguages && activeLanguages.length > 0 ? (
+                  activeLanguages.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="as">অসমীয়া (Assamese)</option>
+                    <option value="hi">हिंदी (Hindi)</option>
+                    <option value="en">English</option>
+                  </>
+                )}
               </select>
               <Languages className="w-3.5 h-3.5 text-fg-3 absolute left-2 top-2 pointer-events-none" />
               <ChevronDown className="w-3 h-3 text-fg-3 absolute right-1.5 top-2.5 pointer-events-none" />
             </div>
 
-            {/* AI Model Selector */}
-            <div className="relative hidden sm:block">
+            {/* AI Model Selector (Dynamic Models & Mobile Accessible 2.3) */}
+            <div className="relative">
               <select
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer"
+                className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer max-w-[115px] sm:max-w-[180px] truncate"
               >
-                <option value="gpt-4o-mini">GPT-4o Mini (Fast)</option>
-                <option value="gpt-4o">GPT-4o (Smart)</option>
-                <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                {availableModels && availableModels.length > 0 ? (
+                  availableModels.map((m) => (
+                    <option key={m.id || m.modelId} value={m.modelId}>
+                      {m.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="gpt-4o-mini">GPT-4o Mini (Fast)</option>
+                    <option value="gpt-4o">GPT-4o (Smart)</option>
+                    <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                  </>
+                )}
               </select>
               <Cpu className="w-3.5 h-3.5 text-fg-3 absolute left-2 top-2 pointer-events-none" />
               <ChevronDown className="w-3 h-3 text-fg-3 absolute right-1.5 top-2.5 pointer-events-none" />
@@ -458,7 +634,7 @@ export function ChatInterface({
 
             {/* Mobile New Chat Icon */}
             <button
-              onClick={handleNewChat}
+              onClick={() => handleNewChat(true)}
               title="New Chat"
               className="md:hidden p-2 rounded-lg bg-accent text-[var(--accent-fg)]"
             >
@@ -473,6 +649,8 @@ export function ChatInterface({
             <div className="flex-1 overflow-y-auto flex items-center justify-center">
               <ChatWelcome
                 userName={userName}
+                brand={brand}
+                customPrompts={customPrompts}
                 onSelectPrompt={(prompt) => handleSendMessage(prompt, [])}
               />
             </div>
@@ -480,15 +658,8 @@ export function ChatInterface({
             <ChatMessageList
               messages={messages}
               isStreaming={isStreaming}
-              onRetry={(msgId) => {
-                const idx = messages.findIndex((m) => m.id === msgId);
-                if (idx > 0) {
-                  const lastUser = messages[idx - 1];
-                  if (lastUser && lastUser.role === "user") {
-                    handleSendMessage(lastUser.content, []);
-                  }
-                }
-              }}
+              onRetry={handleRetry}
+              assistantName={brandName}
             />
           )}
         </div>
@@ -500,6 +671,7 @@ export function ChatInterface({
             onStopGeneration={handleStopGeneration}
             isStreaming={isStreaming}
             activeConversationId={activeConversationId}
+            brandName={brandName}
           />
         </div>
       </main>

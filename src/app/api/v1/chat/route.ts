@@ -1,3 +1,5 @@
+import path from "path";
+import fs from "fs/promises";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { streamText } from "ai";
@@ -19,6 +21,7 @@ const chatRequestSchema = z.object({
   model: z.string().optional(),
   language: z.string().optional(),
   attachmentIds: z.array(z.string()).optional(),
+  regenerateMessageId: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -49,6 +52,7 @@ export async function POST(req: Request) {
       model: requestedModel = "gpt-4o-mini",
       language = "auto",
       attachmentIds = [],
+      regenerateMessageId,
     } = parsed.data;
 
     // 2. Ensure or create conversation
@@ -76,31 +80,52 @@ export async function POST(req: Request) {
       isNewConversation = true;
     }
 
-    // 3. Save User Message to database
-    const userMessage = await prisma.message.create({
-      data: {
-        conversationId,
-        role: "user",
-        content: message,
-        attachments:
-          attachmentIds.length > 0
-            ? {
-                connect: attachmentIds.map((id) => ({ id })),
-              }
-            : undefined,
-      },
-    });
+    // 3. Handle message creation or regeneration
+    let userMessage: any = null;
 
-    // Link unlinked attachments to this message
-    if (attachmentIds.length > 0) {
-      await prisma.attachment.updateMany({
-        where: { id: { in: attachmentIds }, messageId: null },
-        data: { messageId: userMessage.id },
+    if (regenerateMessageId) {
+      // Find and remove the previous assistant message being retried
+      const targetAssistantMsg = await prisma.message.findFirst({
+        where: { id: regenerateMessageId, conversationId, role: "assistant" },
+      });
+      if (targetAssistantMsg) {
+        await prisma.message.delete({ where: { id: regenerateMessageId } }).catch(() => {});
+      }
+
+      // Reuse the preceding user message in this conversation
+      userMessage = await prisma.message.findFirst({
+        where: { conversationId, role: "user" },
+        orderBy: { createdAt: "desc" },
       });
     }
 
-    // 4. Load sliding window history and document context
-    const { historyMessages, documentContext } = await buildConversationContext({
+    if (!userMessage) {
+      // Save User Message to database
+      userMessage = await prisma.message.create({
+        data: {
+          conversationId,
+          role: "user",
+          content: message,
+          attachments:
+            attachmentIds.length > 0
+              ? {
+                  connect: attachmentIds.map((id) => ({ id })),
+                }
+              : undefined,
+        },
+      });
+    }
+
+    // Link attachments to both message and conversation
+    if (attachmentIds.length > 0) {
+      await prisma.attachment.updateMany({
+        where: { id: { in: attachmentIds } },
+        data: { messageId: userMessage.id, conversationId: conversationId },
+      });
+    }
+
+    // 4. Load sliding window history, document context, and image attachments
+    const { historyMessages, documentContext, imageAttachments } = await buildConversationContext({
       conversationId,
       currentUserMessageId: userMessage.id,
       attachmentIds,
@@ -130,6 +155,29 @@ export async function POST(req: Request) {
       });
     }
 
+    // Build multimodal user message content if images are attached
+    let userContent: any = message;
+    if (imageAttachments.length > 0) {
+      const parts: any[] = [{ type: "text", text: message }];
+      for (const img of imageAttachments) {
+        try {
+          const relativePath = img.storagePath.replace(/^\//, "");
+          const filePath = path.join(process.cwd(), "public", relativePath);
+          const imgBuffer = await fs.readFile(filePath);
+          parts.push({
+            type: "image",
+            image: imgBuffer,
+            mimeType: img.fileType || "image/jpeg",
+          });
+        } catch (e) {
+          console.warn("[chat/route] Could not read image buffer for vision:", e);
+        }
+      }
+      if (parts.length > 1) {
+        userContent = parts;
+      }
+    }
+
     // 7. Initialize streaming pipeline via Vercel AI SDK
     const tools = getChatTools();
     const result = streamText({
@@ -140,9 +188,10 @@ export async function POST(req: Request) {
           role: h.role,
           content: h.content,
         })),
-        { role: "user" as const, content: message },
+        { role: "user" as const, content: userContent },
       ],
       tools,
+      abortSignal: req.signal,
     });
 
     const readable = new ReadableStream({
@@ -162,6 +211,10 @@ export async function POST(req: Request) {
 
         try {
           for await (const part of result.fullStream) {
+            if (req.signal.aborted) {
+              break;
+            }
+
             if (part.type === "text-delta") {
               const textChunk = (part as any).textDelta ?? (part as any).text;
               if (textChunk) {
@@ -208,6 +261,31 @@ export async function POST(req: Request) {
             }
           }
 
+          // If client aborted mid-stream, save partial and finish
+          if (req.signal.aborted) {
+            if (fullResponseText.trim().length > 0) {
+              const tokensUsed = Math.ceil(fullResponseText.length / 3.8);
+              const assistantMessage = await prisma.message.create({
+                data: {
+                  conversationId: conversationId!,
+                  role: "assistant",
+                  content: fullResponseText + "\n\n*(Generation stopped by user)*",
+                  tokensUsed,
+                  sources: citationsList.length > 0 ? (citationsList as any) : undefined,
+                },
+              });
+              await recordChatUsage({
+                userId,
+                assistantMessageId: assistantMessage.id,
+                conversationId: conversationId!,
+                tokensUsed,
+                citations: citationsList,
+                creditsDeduction: 1,
+              }).catch(() => {});
+            }
+            return;
+          }
+
           // 8. Extract token usage
           const usage = await result.usage;
           const tokensUsed = usage?.totalTokens || Math.ceil(fullResponseText.length / 3.8);
@@ -243,13 +321,15 @@ export async function POST(req: Request) {
             }),
           );
         } catch (err: unknown) {
-          const errorMessage = err instanceof Error ? err.message : "Stream interrupted";
-          controller.enqueue(
-            formatSSEEvent({
-              type: "error",
-              error: errorMessage,
-            }),
-          );
+          if (!req.signal.aborted) {
+            const errorMessage = err instanceof Error ? err.message : "Stream interrupted";
+            controller.enqueue(
+              formatSSEEvent({
+                type: "error",
+                error: errorMessage,
+              }),
+            );
+          }
         } finally {
           controller.close();
         }

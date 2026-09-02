@@ -18,6 +18,7 @@ export default async function HomePage() {
   let conversations: any[] = [];
   let languages: any[] = [];
   let settings: Record<string, string> = {};
+  let models: any[] = [];
 
   try {
     const results = await Promise.all([
@@ -40,12 +41,26 @@ export default async function HomePage() {
         .catch(() => []),
       getActiveLanguages().catch(() => []),
       getSettingsMap().catch(() => ({})),
+      prisma.aiModel
+        ?.findMany({
+          where: { isActive: true },
+          select: {
+            id: true,
+            label: true,
+            modelId: true,
+            provider: true,
+            isDefault: true,
+          },
+          orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+        })
+        .catch(() => []),
     ]);
 
     user = results[0];
     conversations = results[1] || [];
     languages = results[2] || [];
     settings = results[3] || {};
+    models = results[4] || [];
   } catch (err) {
     console.error("[HomePage] Error loading user/chat data:", err);
   }
@@ -60,6 +75,19 @@ export default async function HomePage() {
     logo: settings["brand.logo"] ?? "",
     slogan: settings["brand.slogan"] ?? "",
   };
+
+  let customPrompts: any[] = [];
+  try {
+    const rawPrompts = settings["chat.quickPrompts"] || settings["editor.suggestedPrompts"];
+    if (rawPrompts) {
+      const parsed = JSON.parse(rawPrompts);
+      if (Array.isArray(parsed)) {
+        customPrompts = parsed.map((p) =>
+          typeof p === "string" ? { title: p, prompt: p } : p,
+        );
+      }
+    }
+  } catch {}
 
   return (
     <ChatInterface
@@ -79,6 +107,14 @@ export default async function HomePage() {
       credits={{ used: user.creditsUsed ?? 0, total: user.creditsTotal ?? 10 }}
       role="user"
       activeLanguages={languages}
+      availableModels={models.map((m: any) => ({
+        id: m.id,
+        name: m.label || m.modelId,
+        modelId: m.modelId,
+        provider: m.provider,
+        isDefault: m.isDefault,
+      }))}
+      customPrompts={customPrompts}
       brand={brand}
     />
   );
