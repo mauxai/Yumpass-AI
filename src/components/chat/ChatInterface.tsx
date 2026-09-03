@@ -646,7 +646,7 @@ export function ChatInterface({
         {/* Center Content: Welcome Cards OR Message List */}
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
           {messages.length === 0 ? (
-            <div className="flex-1 overflow-y-auto flex items-center justify-center">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
               <ChatWelcome
                 userName={userName}
                 brand={brand}

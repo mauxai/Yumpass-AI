@@ -119,33 +119,35 @@ export function ChatWelcome({
         }))
       : QUICK_PROMPTS;
 
+  const displayPrompts = activePrompts.slice(0, 4);
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto px-4 py-8 text-center animate-in fade-in zoom-in-95 duration-300">
+    <div className="m-auto w-full max-w-4xl px-4 py-6 sm:py-8 pb-8 sm:pb-12 flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
       {/* Brand Hero */}
-      <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-semibold mb-6 shadow-sm">
+      <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-semibold mb-4 sm:mb-6 shadow-sm shrink-0">
         <Sparkles className="w-3.5 h-3.5" />
         <span>{brandName.toUpperCase()} • AI Assistant</span>
       </div>
 
-      <h1 className="text-3xl sm:text-4xl font-extrabold text-fg-0 tracking-tight mb-3">
+      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-fg-0 tracking-tight mb-2 sm:mb-3 shrink-0">
         {userName ? `Namaskar, ${userName}!` : `Namaskar! How can ${brandName} help you today?`}
       </h1>
 
-      <p className="text-fg-2 text-sm sm:text-base max-w-xl mb-10 leading-relaxed">
+      <p className="text-fg-2 text-xs sm:text-sm max-w-xl mb-6 sm:mb-8 leading-relaxed shrink-0">
         {brandSlogan}
       </p>
 
       {/* Category Cards Grid */}
       <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
-        {activePrompts.map((item, idx) => (
+        {displayPrompts.map((item, idx) => (
           <button
             key={idx}
             onClick={() => onSelectPrompt(item.prompt)}
-            className="group relative flex flex-col justify-between p-4 rounded-2xl bg-bg-1 border border-line-2 hover:border-accent/40 hover:bg-bg-2/70 shadow-sm hover:shadow-md transition-all text-left"
+            className="group relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl bg-bg-1 border border-line-2 hover:border-accent/40 hover:bg-bg-2/70 shadow-sm hover:shadow-md transition-all text-left"
           >
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 rounded-xl bg-bg-2 border border-line-2 group-hover:scale-105 transition-transform">
+              <div className="flex items-center justify-between mb-2 sm:mb-3">
+                <div className="p-1.5 sm:p-2 rounded-xl bg-bg-2 border border-line-2 group-hover:scale-105 transition-transform">
                   {item.icon}
                 </div>
                 {item.badge && (
@@ -154,15 +156,15 @@ export function ChatWelcome({
                   </span>
                 )}
               </div>
-              <div className="text-[11px] font-semibold tracking-wider text-fg-3 uppercase mb-1">
+              <div className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-fg-3 uppercase mb-1">
                 {item.category}
               </div>
-              <div className="font-semibold text-fg-0 text-sm mb-2 group-hover:text-accent transition-colors">
+              <div className="font-semibold text-fg-0 text-xs sm:text-sm mb-1.5 sm:mb-2 group-hover:text-accent transition-colors">
                 {item.title}
               </div>
             </div>
 
-            <div className="text-xs text-fg-2 line-clamp-2 mt-2 leading-relaxed opacity-80 group-hover:opacity-100">
+            <div className="text-[11px] sm:text-xs text-fg-2 line-clamp-2 mt-1 sm:mt-2 leading-relaxed opacity-80 group-hover:opacity-100">
               "{item.prompt}"
             </div>
           </button>
@@ -170,7 +172,7 @@ export function ChatWelcome({
       </div>
 
       {/* Bottom Hint */}
-      <div className="mt-8 flex items-center justify-center gap-2 text-xs text-fg-3">
+      <div className="mt-6 sm:mt-8 flex items-center justify-center gap-2 text-xs text-fg-3 shrink-0">
         <MapPin className="w-3.5 h-3.5 text-accent" />
         <span>Supports English, Assamese (অসমীয়া), and Hindi queries</span>
       </div>
