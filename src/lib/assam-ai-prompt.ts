@@ -40,8 +40,8 @@ export function detectLanguageFromPrompt(prompt: string, fallbackLang = "auto"):
   const strongAssamesePatterns = [
     /\b\w+(?:pora|loi|bur|bilak|hot)\b/i,           // Postpositions & plurals (e.g. Jorhatloi, Guwahatipora, manuhbur)
     /\b\w+(?:sil|isilu|isim|ibo|isu|ise|iba)\b/i,   // Verbal inflections (e.g. goisilu, korisil, dekhisu, lagibo)
-    /\b(?:ne|neki|dei|nki|hobo|nohobo)\b/i,         // Distinct Assamese question tags & particles
-    /\b(?:kenekoi|keneke|korim|koribo|bisaru|kiman|lagibo|axom|asom|oxom|dorkar|ketia|kio|homoy|apuni)\b/i
+    /\b(?:ne|neki|dei|nki|hobo|nohobo|asene|asenki)\b/i,         // Distinct Assamese question tags & particles
+    /\b(?:kenekoi|keneke|korim|koribo|bisaru|kiman|lagibo|axom|asom|oxom|dorkar|ketia|ketiya|kio|homoy|apuni|nodi|khobor|bhal|paribo|lagisil|muk|amar|tomar)\b/i
   ];
 
   const strongHindiPatterns = [

@@ -18,6 +18,7 @@ import { seedStripeGateway } from "./gateway-stripe.seed";
 // import { seedTwilioGateway } from "./gateway-twilio.seed";
 import { seedMailTemplates } from "./mail-templates.seed";
 import { seedAiModels } from "./ai-models.seed";
+import { seedLanguages } from "./language.seed";
 
 const prisma = new PrismaClient();
 
@@ -58,6 +59,10 @@ async function main() {
   // Default AI models (fake credentials — admin replaces before use)
   const aiModelsCount = await seedAiModels(prisma);
   console.log(`✓ ai models   ${aiModelsCount} defaults (Gemini 3 Pro Image, GPT Image 2)`);
+
+  // Default languages (English and Assamese)
+  const languagesCount = await seedLanguages(prisma);
+  console.log(`✓ languages   ${languagesCount} seeded (English, Assamese)`);
 
   console.log("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   console.log("  Done. System is ready to use.");

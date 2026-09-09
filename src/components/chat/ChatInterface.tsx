@@ -578,19 +578,20 @@ export function ChatInterface({
                 className="appearance-none bg-bg-2 border border-line-2 text-xs font-medium text-fg-1 rounded-lg pl-7 pr-6 py-1.5 focus:outline-none focus:border-accent cursor-pointer max-w-[110px] sm:max-w-[150px] truncate"
               >
                 <option value="auto">Auto Detect</option>
-                {activeLanguages && activeLanguages.length > 0 ? (
-                  activeLanguages.map((lang) => (
+                {(() => {
+                  const langs = [...(activeLanguages || [])];
+                  if (!langs.some((l) => l.code === "as")) {
+                    langs.push({ code: "as", name: "অসমীয়া (Assamese)" });
+                  }
+                  if (!langs.some((l) => l.code === "en")) {
+                    langs.push({ code: "en", name: "English" });
+                  }
+                  return langs.map((lang) => (
                     <option key={lang.code} value={lang.code}>
                       {lang.name}
                     </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="as">অসমীয়া (Assamese)</option>
-                    <option value="hi">हिंदी (Hindi)</option>
-                    <option value="en">English</option>
-                  </>
-                )}
+                  ));
+                })()}
               </select>
               <Languages className="w-3.5 h-3.5 text-fg-3 absolute left-2 top-2 pointer-events-none" />
               <ChevronDown className="w-3 h-3 text-fg-3 absolute right-1.5 top-2.5 pointer-events-none" />

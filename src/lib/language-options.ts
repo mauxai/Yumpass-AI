@@ -11,6 +11,7 @@ export const LANGUAGES: LanguageOption[] = [
   { code: "am", name: "Amharic",               nativeName: "አማርኛ",                 direction: "ltr" },
   { code: "ar", name: "Arabic",                nativeName: "العربية",               direction: "rtl" },
   { code: "hy", name: "Armenian",              nativeName: "Հայերեն",               direction: "ltr" },
+  { code: "as", name: "Assamese",              nativeName: "অসমীয়া",               direction: "ltr" },
   { code: "az", name: "Azerbaijani",           nativeName: "Azərbaycan",            direction: "ltr" },
   { code: "eu", name: "Basque",                nativeName: "Euskara",               direction: "ltr" },
   { code: "be", name: "Belarusian",            nativeName: "Беларуская",            direction: "ltr" },
