@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Landmark,
   Compass,
@@ -12,9 +12,10 @@ import {
   Sparkles,
   MapPin,
   FileQuestion,
+  RotateCw,
 } from "lucide-react";
 
-interface QuickPromptCard {
+export interface QuickPromptCard {
   icon: React.ReactNode;
   category: string;
   title: string;
@@ -22,22 +23,79 @@ interface QuickPromptCard {
   badge?: string;
 }
 
-const QUICK_PROMPTS: QuickPromptCard[] = [
+// Pillar 1: Government & Citizen Services (rotates on refresh)
+const GOVT_PROMPTS: QuickPromptCard[] = [
   {
     icon: <Landmark className="w-5 h-5 text-emerald-400" />,
     category: "Government Services",
-    title: "Assam Sewa Setu Portal",
+    title: "PRC & Resident Proof",
+    prompt:
+      "What documents and eligibility criteria are required to apply for a Permanent Resident Certificate (PRC) on Sewa Setu?",
+    badge: "Popular",
+  },
+  {
+    icon: <Landmark className="w-5 h-5 text-emerald-400" />,
+    category: "Government Services",
+    title: "Employment Exchange Card",
+    prompt:
+      "How do I register or renew my Employment Exchange Card online through the Assam Sewa Setu portal?",
+    badge: "Career",
+  },
+  {
+    icon: <Landmark className="w-5 h-5 text-emerald-400" />,
+    category: "Government Services",
+    title: "Sewa Setu Certificates",
     prompt:
       "How do I apply for an OBC/SC/ST Certificate or Income Certificate on the Assam Sewa Setu portal?",
     badge: "Popular",
   },
+  {
+    icon: <FileText className="w-5 h-5 text-rose-400" />,
+    category: "Land & Records",
+    title: "Mission Basundhara",
+    prompt:
+      "How do I check Jamabandi land records online on the Dharitree portal under Mission Basundhara?",
+    badge: "Land",
+  },
+  {
+    icon: <Sprout className="w-5 h-5 text-lime-400" />,
+    category: "Government Services",
+    title: "Ration Card & Welfare",
+    prompt:
+      "How do I apply for a new Ration Card or check my family's beneficiary eligibility online in Assam?",
+    badge: "Welfare",
+  },
+];
+
+// Pillar 2: Education, Careers & Exams
+const EDUCATION_PROMPTS: QuickPromptCard[] = [
   {
     icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
     category: "Education & Careers",
     title: "APSC & State Exams",
     prompt:
       "Explain the exam pattern, eligibility, and preparation strategy for APSC Combined Competitive Exam (CCE).",
+    badge: "Exam",
   },
+  {
+    icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
+    category: "Education & Careers",
+    title: "ADRE Direct Recruitment",
+    prompt:
+      "What is the syllabus, question pattern, and selection process for Assam Direct Recruitment (ADRE)?",
+    badge: "Jobs",
+  },
+  {
+    icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
+    category: "Education & Careers",
+    title: "Scholarships & Fee Waiver",
+    prompt:
+      "What government scholarship schemes and higher education fee waivers are currently active in Assam?",
+  },
+];
+
+// Pillar 3: Explore Assam, Tourism & Culture
+const EXPLORE_PROMPTS: QuickPromptCard[] = [
   {
     icon: <Compass className="w-5 h-5 text-sky-400" />,
     category: "Explore Assam",
@@ -45,6 +103,24 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
     prompt:
       "Create a 3-day travel itinerary for Kaziranga National Park and Majuli island including safari zone details and ferry timings.",
   },
+  {
+    icon: <Compass className="w-5 h-5 text-sky-400" />,
+    category: "Explore Assam",
+    title: "Heritage & Temples",
+    prompt:
+      "What is the visiting schedule, history, and travel guide for Kamakhya Temple and Sivasagar historical monuments?",
+  },
+  {
+    icon: <Compass className="w-5 h-5 text-sky-400" />,
+    category: "Culture & Tourism",
+    title: "Assam Culture & Festivals",
+    prompt:
+      "Explain the cultural significance, traditional rituals, and celebrations associated with Rongali Bihu.",
+  },
+];
+
+// Pillar 4: Translation, Business & Documents
+const TOOLS_PROMPTS: QuickPromptCard[] = [
   {
     icon: <Languages className="w-5 h-5 text-cyan-400" />,
     category: "Translation & Docs",
@@ -61,27 +137,20 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
       "What are the eligibility criteria and documents required for GMC Trade Licence and Assam MSME subsidies?",
   },
   {
-    icon: <FileText className="w-5 h-5 text-rose-400" />,
-    category: "Land & Records",
-    title: "Mission Basundhara",
-    prompt:
-      "How do I check Jamabandi land records online on the Dharitree portal under Mission Basundhara?",
-  },
-  {
-    icon: <Sprout className="w-5 h-5 text-lime-400" />,
-    category: "Agriculture",
-    title: "Kisan Schemes & Farming",
-    prompt:
-      "What government financial assistance and paddy procurement schemes are active for Assam farmers?",
-  },
-  {
     icon: <FileQuestion className="w-5 h-5 text-purple-400" />,
     category: "Document Q&A",
     title: "Analyze PDF / Certificate",
     prompt:
-      "I have attached a document. Please extract the key details, dates, and terms mentioned in it.",
+      "I have attached a document or certificate. Please extract the key details, dates, and requirements.",
     badge: "Docs",
   },
+];
+
+const DEFAULT_DISPLAY_PROMPTS: QuickPromptCard[] = [
+  GOVT_PROMPTS[0],
+  EDUCATION_PROMPTS[0],
+  EXPLORE_PROMPTS[0],
+  TOOLS_PROMPTS[0],
 ];
 
 export interface CustomPrompt {
@@ -110,18 +179,36 @@ export function ChatWelcome({
       ? brand.slogan
       : "Your intelligent conversational assistant for Assam governance, citizen services, tourism, education, culture, and instant multilingual document analysis.";
 
-  const activePrompts: QuickPromptCard[] =
-    customPrompts && customPrompts.length > 0
-      ? customPrompts.map((cp) => ({
+  const [displayPrompts, setDisplayPrompts] = useState<QuickPromptCard[]>(DEFAULT_DISPLAY_PROMPTS);
+
+  // Pick random balanced selection from all 4 pillars
+  const rotatePrompts = useCallback(() => {
+    if (customPrompts && customPrompts.length > 0) {
+      const shuffled = [...customPrompts].sort(() => Math.random() - 0.5);
+      setDisplayPrompts(
+        shuffled.slice(0, 4).map((cp) => ({
           icon: <Sparkles className="w-5 h-5 text-accent" />,
           category: cp.category || "General",
           title: cp.title,
           prompt: cp.prompt,
           badge: cp.badge,
-        }))
-      : QUICK_PROMPTS;
+        })),
+      );
+    } else {
+      const pickRandom = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+      setDisplayPrompts([
+        pickRandom(GOVT_PROMPTS),
+        pickRandom(EDUCATION_PROMPTS),
+        pickRandom(EXPLORE_PROMPTS),
+        pickRandom(TOOLS_PROMPTS),
+      ]);
+    }
+  }, [customPrompts]);
 
-  const displayPrompts = activePrompts.slice(0, 4);
+  // Rotate on every page load / refresh
+  useEffect(() => {
+    rotatePrompts();
+  }, [rotatePrompts]);
 
   return (
     <div className="m-auto w-full max-w-4xl px-4 py-6 sm:py-8 pb-8 sm:pb-12 flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
@@ -139,13 +226,29 @@ export function ChatWelcome({
         {brandSlogan}
       </p>
 
+      {/* Suggested Topics Header with Shuffle Button */}
+      <div className="w-full flex items-center justify-between mb-2.5 px-1">
+        <span className="text-[11px] sm:text-xs font-medium text-fg-3 uppercase tracking-wider">
+          Suggested Topics
+        </span>
+        <button
+          type="button"
+          onClick={rotatePrompts}
+          className="inline-flex items-center gap-1.5 text-xs text-fg-3 hover:text-accent font-medium px-2 py-1 rounded-lg hover:bg-bg-2 transition-colors cursor-pointer"
+          title="Shuffle suggestions"
+        >
+          <RotateCw className="w-3.5 h-3.5" />
+          <span>Shuffle</span>
+        </button>
+      </div>
+
       {/* Category Cards Grid */}
       <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
         {displayPrompts.map((item, idx) => (
           <button
             key={idx}
             onClick={() => onSelectPrompt(item.prompt)}
-            className="group relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl bg-bg-1 border border-line-2 hover:border-accent/40 hover:bg-bg-2/70 shadow-sm hover:shadow-md transition-all text-left"
+            className="group relative flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl bg-bg-1 border border-line-2 hover:border-accent/40 hover:bg-bg-2/70 shadow-sm hover:shadow-md transition-all text-left cursor-pointer"
           >
             <div>
               <div className="flex items-center justify-between mb-2 sm:mb-3">
