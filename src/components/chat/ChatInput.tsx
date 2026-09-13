@@ -30,6 +30,8 @@ interface ChatInputProps {
   activeConversationId?: string | null;
   placeholder?: string;
   brandName?: string;
+  inputPrompt?: string;
+  onInputChange?: (text: string) => void;
 }
 
 export function ChatInput({
@@ -40,15 +42,29 @@ export function ChatInput({
   activeConversationId,
   placeholder,
   brandName = "Assam AI",
+  inputPrompt,
+  onInputChange,
 }: ChatInputProps) {
   const defaultPlaceholder =
     placeholder || `Message ${brandName}... (Ask about Sewa Setu, Kaziranga, APSC, or upload a document)`;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(inputPrompt || "");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync external inputPrompt when recommendation card is clicked
+  useEffect(() => {
+    if (inputPrompt !== undefined && inputPrompt !== null) {
+      setText(inputPrompt);
+      if (inputPrompt && textareaRef.current) {
+        textareaRef.current.focus();
+        const len = inputPrompt.length;
+        textareaRef.current.setSelectionRange(len, len);
+      }
+    }
+  }, [inputPrompt]);
 
   // Auto-resize textarea based on input height
   useEffect(() => {
@@ -66,6 +82,7 @@ export function ChatInput({
     const readyAttachments = attachments.filter((a) => !a.isUploading);
     onSendMessage(text.trim(), readyAttachments);
     setText("");
+    onInputChange?.("");
     setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -238,7 +255,10 @@ export function ChatInput({
         <textarea
           ref={textareaRef}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onInputChange?.(e.target.value);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={defaultPlaceholder}
           rows={1}

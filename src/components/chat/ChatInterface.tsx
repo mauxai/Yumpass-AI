@@ -75,6 +75,7 @@ export function ChatInterface({
   });
   const [userCredits, setUserCredits] = useState(credits);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [inputPrompt, setInputPrompt] = useState("");
 
   // Abort controller reference for active stream
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -113,6 +114,7 @@ export function ChatInterface({
     setActiveConversationId(null);
     setConversationTitle("New Chat");
     setMessages([]);
+    setInputPrompt("");
     if (updateUrl && window.location.pathname !== "/") {
       window.history.pushState(null, "", "/");
     }
@@ -652,7 +654,7 @@ export function ChatInterface({
                 userName={userName}
                 brand={brand}
                 customPrompts={customPrompts}
-                onSelectPrompt={(prompt) => handleSendMessage(prompt, [])}
+                onSelectPrompt={(prompt) => setInputPrompt(prompt)}
               />
             </div>
           ) : (
@@ -673,6 +675,8 @@ export function ChatInterface({
             isStreaming={isStreaming}
             activeConversationId={activeConversationId}
             brandName={brandName}
+            inputPrompt={inputPrompt}
+            onInputChange={setInputPrompt}
           />
         </div>
       </main>
