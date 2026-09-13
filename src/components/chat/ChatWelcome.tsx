@@ -32,6 +32,13 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
     badge: "Popular",
   },
   {
+    icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
+    category: "Education & Careers",
+    title: "APSC & State Exams",
+    prompt:
+      "Explain the exam pattern, eligibility, and preparation strategy for APSC Combined Competitive Exam (CCE).",
+  },
+  {
     icon: <Compass className="w-5 h-5 text-sky-400" />,
     category: "Explore Assam",
     title: "Kaziranga & Majuli Safari",
@@ -39,18 +46,19 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
       "Create a 3-day travel itinerary for Kaziranga National Park and Majuli island including safari zone details and ferry timings.",
   },
   {
+    icon: <Languages className="w-5 h-5 text-cyan-400" />,
+    category: "Translation & Docs",
+    title: "অসমীয়া অনুবাদ & Documents",
+    prompt:
+      "Translate this message into natural Assamese, or summarize the key points of my attached document.",
+    badge: "Multilingual",
+  },
+  {
     icon: <Briefcase className="w-5 h-5 text-amber-400" />,
     category: "Business & MSME",
     title: "Trade Licence & Schemes",
     prompt:
       "What are the eligibility criteria and documents required for GMC Trade Licence and Assam MSME subsidies?",
-  },
-  {
-    icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
-    category: "Education & Careers",
-    title: "APSC & State Exams",
-    prompt:
-      "Explain the exam pattern, eligibility, and preparation strategy for APSC Combined Competitive Exam (CCE).",
   },
   {
     icon: <FileText className="w-5 h-5 text-rose-400" />,
@@ -65,13 +73,6 @@ const QUICK_PROMPTS: QuickPromptCard[] = [
     title: "Kisan Schemes & Farming",
     prompt:
       "What government financial assistance and paddy procurement schemes are active for Assam farmers?",
-  },
-  {
-    icon: <Languages className="w-5 h-5 text-cyan-400" />,
-    category: "Assamese Translation",
-    title: "অসমীয়া অনুবাদ",
-    prompt:
-      "Translate this message into natural Assamese: 'Welcome to Assam, the land of the red river and blue hills.'",
   },
   {
     icon: <FileQuestion className="w-5 h-5 text-purple-400" />,
@@ -105,8 +106,9 @@ export function ChatWelcome({
 }: ChatWelcomeProps) {
   const brandName = brand.name || "Assam AI";
   const brandSlogan =
-    brand.slogan ||
-    "Your intelligent conversational assistant for Assam governance, citizen services, tourism, education, culture, and instant multilingual document analysis.";
+    brand.slogan && brand.slogan !== "AI-powered photo editing"
+      ? brand.slogan
+      : "Your intelligent conversational assistant for Assam governance, citizen services, tourism, education, culture, and instant multilingual document analysis.";
 
   const activePrompts: QuickPromptCard[] =
     customPrompts && customPrompts.length > 0

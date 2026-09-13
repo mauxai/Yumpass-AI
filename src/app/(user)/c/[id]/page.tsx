@@ -106,7 +106,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
 
   let customPrompts: any[] = [];
   try {
-    const rawPrompts = settings["chat.quickPrompts"] || settings["editor.suggestedPrompts"];
+    const rawPrompts = settings["chat.quickPrompts"];
     if (rawPrompts) {
       const parsed = JSON.parse(rawPrompts);
       if (Array.isArray(parsed)) {

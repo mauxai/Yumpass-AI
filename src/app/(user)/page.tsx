@@ -78,7 +78,7 @@ export default async function HomePage() {
 
   let customPrompts: any[] = [];
   try {
-    const rawPrompts = settings["chat.quickPrompts"] || settings["editor.suggestedPrompts"];
+    const rawPrompts = settings["chat.quickPrompts"];
     if (rawPrompts) {
       const parsed = JSON.parse(rawPrompts);
       if (Array.isArray(parsed)) {
