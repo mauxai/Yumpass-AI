@@ -13,6 +13,12 @@ import {
   MapPin,
   FileQuestion,
   RotateCw,
+  Shield,
+  BookOpen,
+  Ship,
+  Trees,
+  FileEdit,
+  Rocket,
 } from "lucide-react";
 
 export interface QuickPromptCard {
@@ -67,7 +73,7 @@ const GOVT_PROMPTS: QuickPromptCard[] = [
   },
 ];
 
-// Pillar 2: Education, Careers & Exams
+// Pillar 2: Education, Careers & Exams (5 prompts)
 const EDUCATION_PROMPTS: QuickPromptCard[] = [
   {
     icon: <GraduationCap className="w-5 h-5 text-indigo-400" />,
@@ -82,7 +88,7 @@ const EDUCATION_PROMPTS: QuickPromptCard[] = [
     category: "Education & Careers",
     title: "ADRE Direct Recruitment",
     prompt:
-      "What is the syllabus, question pattern, and selection process for Assam Direct Recruitment (ADRE)?",
+      "What is the syllabus, question pattern, and selection process for Assam Direct Recruitment (ADRE Class III & IV)?",
     badge: "Jobs",
   },
   {
@@ -91,10 +97,27 @@ const EDUCATION_PROMPTS: QuickPromptCard[] = [
     title: "Scholarships & Fee Waiver",
     prompt:
       "What government scholarship schemes and higher education fee waivers are currently active in Assam?",
+    badge: "Aid",
+  },
+  {
+    icon: <Shield className="w-5 h-5 text-blue-400" />,
+    category: "Recruitment & Police",
+    title: "Assam Police SI & Constable",
+    prompt:
+      "What are the physical test standards (PET/PST), age limits, and written syllabus for Assam Police recruitment?",
+    badge: "Defence",
+  },
+  {
+    icon: <BookOpen className="w-5 h-5 text-violet-400" />,
+    category: "Education & Teaching",
+    title: "Assam TET & Teaching",
+    prompt:
+      "Explain the eligibility rules, paper syllabus, and certificate validity for Assam Teacher Eligibility Test (TET).",
+    badge: "Teaching",
   },
 ];
 
-// Pillar 3: Explore Assam, Tourism & Culture
+// Pillar 3: Explore Assam, Tourism & Culture (5 prompts)
 const EXPLORE_PROMPTS: QuickPromptCard[] = [
   {
     icon: <Compass className="w-5 h-5 text-sky-400" />,
@@ -102,6 +125,7 @@ const EXPLORE_PROMPTS: QuickPromptCard[] = [
     title: "Kaziranga & Majuli Safari",
     prompt:
       "Create a 3-day travel itinerary for Kaziranga National Park and Majuli island including safari zone details and ferry timings.",
+    badge: "Wildlife",
   },
   {
     icon: <Compass className="w-5 h-5 text-sky-400" />,
@@ -109,17 +133,35 @@ const EXPLORE_PROMPTS: QuickPromptCard[] = [
     title: "Heritage & Temples",
     prompt:
       "What is the visiting schedule, history, and travel guide for Kamakhya Temple and Sivasagar historical monuments?",
+    badge: "Heritage",
   },
   {
     icon: <Compass className="w-5 h-5 text-sky-400" />,
     category: "Culture & Tourism",
     title: "Assam Culture & Festivals",
     prompt:
-      "Explain the cultural significance, traditional rituals, and celebrations associated with Rongali Bihu.",
+      "Explain the cultural significance, traditional rituals, folk instruments, and celebrations associated with Rongali Bihu.",
+    badge: "Culture",
+  },
+  {
+    icon: <Ship className="w-5 h-5 text-teal-400" />,
+    category: "Travel & Leisure",
+    title: "Tea Stays & River Cruise",
+    prompt:
+      "Recommend the best heritage tea garden stays in Upper Assam and sunset river cruise options on the Brahmaputra in Guwahati.",
+    badge: "Leisure",
+  },
+  {
+    icon: <Trees className="w-5 h-5 text-emerald-400" />,
+    category: "Nature & Hills",
+    title: "Haflong & Manas Getaway",
+    prompt:
+      "Plan a scenic budget trip to Haflong (Assam's hill station) and Manas National Park with train routes and stay recommendations.",
+    badge: "Getaway",
   },
 ];
 
-// Pillar 4: Translation, Business & Documents
+// Pillar 4: Translation, Business & Documents (5 prompts)
 const TOOLS_PROMPTS: QuickPromptCard[] = [
   {
     icon: <Languages className="w-5 h-5 text-cyan-400" />,
@@ -135,6 +177,7 @@ const TOOLS_PROMPTS: QuickPromptCard[] = [
     title: "Trade Licence & Schemes",
     prompt:
       "What are the eligibility criteria and documents required for GMC Trade Licence and Assam MSME subsidies?",
+    badge: "Business",
   },
   {
     icon: <FileQuestion className="w-5 h-5 text-purple-400" />,
@@ -143,6 +186,22 @@ const TOOLS_PROMPTS: QuickPromptCard[] = [
     prompt:
       "I have attached a document or certificate. Please extract the key details, dates, and requirements.",
     badge: "Docs",
+  },
+  {
+    icon: <FileEdit className="w-5 h-5 text-orange-400" />,
+    category: "Writing & Drafting",
+    title: "Draft Official Letter",
+    prompt:
+      "Draft a formal application letter in English and Assamese addressed to the District Commissioner (DC) or Circle Officer.",
+    badge: "Drafting",
+  },
+  {
+    icon: <Rocket className="w-5 h-5 text-pink-400" />,
+    category: "Startup & Innovation",
+    title: "Assam Startup Grants",
+    prompt:
+      "What funding grants, incubation facilities, and eligibility rules are available under the Assam Startup policy (The Nest)?",
+    badge: "Startup",
   },
 ];
 
