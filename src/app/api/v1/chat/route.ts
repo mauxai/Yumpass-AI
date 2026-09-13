@@ -2,7 +2,7 @@ import path from "path";
 import fs from "fs/promises";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { streamText } from "ai";
+import { streamText, stepCountIs } from "ai";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-helpers";
 import { unauthorized, badRequest, handleApiError } from "@/lib/utils/error-handler";
@@ -191,6 +191,7 @@ export async function POST(req: Request) {
         { role: "user" as const, content: userContent },
       ],
       tools,
+      stopWhen: stepCountIs(5),
       abortSignal: req.signal,
     });
 
@@ -284,6 +285,22 @@ export async function POST(req: Request) {
               }).catch(() => {});
             }
             return;
+          }
+
+          // Fallback: If for any reason the LLM finished without text but tool citations exist, synthesize a structured answer
+          if (fullResponseText.trim().length === 0 && citationsList.length > 0) {
+            fullResponseText =
+              "Here are the relevant verified sources and latest updates retrieved for your query:\n\n" +
+              citationsList
+                .map((c) => `• **[${c.title}](${c.url})**${c.snippet ? `\n  ${c.snippet}` : ""}`)
+                .join("\n\n");
+
+            controller.enqueue(
+              formatSSEEvent({
+                type: "token",
+                text: fullResponseText,
+              }),
+            );
           }
 
           // 8. Extract token usage

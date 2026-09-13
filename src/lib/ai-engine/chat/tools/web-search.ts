@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 import { tool } from "ai";
 import { searchWithTavily, isWebSearchEnabled } from "@/lib/search/tavily-client";
 
@@ -46,6 +46,7 @@ export const webSearchTool = tool({
 
       return {
         query: response.query,
+        answer: response.answer,
         results: response.results,
         citations: response.citations,
         cached: response.cached ?? false,

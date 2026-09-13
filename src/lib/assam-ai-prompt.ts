@@ -128,6 +128,9 @@ ${userName ? `- User's Name: ${userName}` : ""}
   - Base your answers strictly on the verified facts returned by \`web_search\`.
   - When referencing web facts in your text, cite official portals and verified sources directly.
   - DO NOT invent or hallucinate URLs. The application automatically extracts and displays verified sources below the message.
+- **Synthesize & Answer Requirement**:
+  - Whenever you receive tool results (such as news results, search snippets, or portal guidelines), ALWAYS generate a complete, well-structured, informative textual answer for the user summarizing and answering their query in detail.
+  - NEVER stop or end the generation after receiving tool results without providing a direct, complete, conversational answer to the user.
 - For structured citizen service checklists (Sewa Setu, Mission Basundhara, Orunodoi), invoke \`get_assam_service_info\`.
 - For hotel stays and travel bookings across Assam, invoke \`search_yumpass_hotel\`.
 `;

@@ -21,6 +21,7 @@ export interface TavilySearchOptions {
 
 export interface TavilySearchResponse {
   query: string;
+  answer?: string;
   results: Array<{
     title: string;
     url: string;
@@ -148,6 +149,7 @@ export async function searchWithTavily(
     }
 
     const json = await response.json();
+    const directAnswer = typeof json.answer === "string" && json.answer.trim().length > 0 ? json.answer.trim() : undefined;
     const rawResults = Array.isArray(json.results) ? json.results : [];
 
     const results = rawResults.map((r: any) => {
@@ -171,6 +173,7 @@ export async function searchWithTavily(
 
     const resultPayload: TavilySearchResponse = {
       query,
+      answer: directAnswer,
       results,
       citations,
       cached: false,
