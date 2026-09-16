@@ -1,0 +1,33 @@
+enum VideoEditStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model VideoEdit {
+  id              String          @id @default(cuid())
+  userId          String          @map("user_id")
+  title           String          @default("Untitled Edit")
+  status          VideoEditStatus @default(PENDING)
+  renderId        String?         @map("render_id")
+  timeline        Json?
+  outputFormat    String          @default("mp4") @map("output_format")
+  aspectRatio     String          @default("16:9") @map("aspect_ratio")
+  resolution      String          @default("hd")
+  duration        Float?
+  creditCost      Int             @default(3) @map("credit_cost")
+  videoUrl        String?         @map("video_url") @db.Text
+  thumbnailUrl    String?         @map("thumbnail_url") @db.Text
+  storageKey      String?         @map("storage_key")
+  errorMessage    String?         @map("error_message") @db.Text
+  metadata        Json?
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("video_edits")
+}

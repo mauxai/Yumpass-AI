@@ -121,6 +121,8 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   }
 }
 
+export const PUT = PATCH;
+
 export async function DELETE(req: Request, { params }: RouteParams) {
   try {
     const userId = await requireUserId(req);

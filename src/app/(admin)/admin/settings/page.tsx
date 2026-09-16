@@ -6,12 +6,13 @@ import { GeneralForm } from "./GeneralForm";
 import { StorageForm } from "./StorageForm";
 import { WebSearchForm } from "./WebSearchForm";
 import { FalVideoSettingsForm } from "./FalVideoSettingsForm";
+import { ShotstackSettingsForm } from "./ShotstackSettingsForm";
 import { PineconeRagSettingsForm } from "./PineconeRagSettingsForm";
 import { SettingsPageHeading } from "./SettingsPageHeading";
 
 export const dynamic = "force-dynamic";
 
-const VALID_TABS = ["general", "search", "video", "rag", "storage"] as const;
+const VALID_TABS = ["general", "search", "video", "shotstack", "rag", "storage"] as const;
 type Tab = (typeof VALID_TABS)[number];
 
 export default async function AdminSettingsPage({
@@ -27,17 +28,19 @@ export default async function AdminSettingsPage({
     ? (raw as Tab)
     : "general";
 
-  const [generalRows, storageRows, aiRows, videoRows, ragRows] = await Promise.all([
+  const [generalRows, storageRows, aiRows, videoRows, shotstackRows, ragRows] = await Promise.all([
     getSettingsByCategory("general"),
     getSettingsByCategory("storage"),
     getSettingsByCategory("ai"),
     getSettingsByCategory("video"),
+    getSettingsByCategory("shotstack"),
     getSettingsByCategory("rag"),
   ]);
   const general = Object.fromEntries(generalRows.map((r) => [r.key, r.value]));
   const storage = Object.fromEntries(storageRows.map((r) => [r.key, r.value]));
   const ai = Object.fromEntries(aiRows.map((r) => [r.key, r.value]));
   const video = Object.fromEntries(videoRows.map((r) => [r.key, r.value]));
+  const shotstack = Object.fromEntries(shotstackRows.map((r) => [r.key, r.value]));
   const rag = Object.fromEntries(ragRows.map((r) => [r.key, r.value]));
 
   return (
@@ -70,6 +73,17 @@ export default async function AdminSettingsPage({
                 apiKey: video["fal.apiKey"] ?? "",
                 defaultModel: video["fal.defaultModel"] ?? "fal-ai/kling-video/v1.5/standard",
                 defaultCreditCost: video["fal.defaultCreditCost"] ?? "5",
+              }}
+            />
+          )}
+          {tab === "shotstack" && (
+            <ShotstackSettingsForm
+              initial={{
+                stageApiKey: shotstack["shotstack.stageApiKey"] ?? shotstack["shotstack.apiKey"] ?? "",
+                prodApiKey: shotstack["shotstack.prodApiKey"] ?? "",
+                environment: shotstack["shotstack.environment"] ?? "stage",
+                defaultCreditCost: shotstack["shotstack.defaultCreditCost"] ?? "3",
+                enabled: shotstack["shotstack.enabled"] !== "false",
               }}
             />
           )}

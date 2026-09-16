@@ -9,6 +9,7 @@ export function SettingsTabs({ active }: { active: string }) {
     { id: "general", label: t("adminSettings.tabGeneral") || "General", icon: "settings" },
     { id: "search", label: "Web Search (Tavily)", icon: "sparkles" },
     { id: "video", label: "Video Studio (FAL.ai)", icon: "film" },
+    { id: "shotstack", label: "Video Editor (Shotstack)", icon: "scissors" },
     { id: "rag", label: "RAG & Pinecone", icon: "layers" },
     { id: "storage", label: t("adminSettings.tabStorage") || "Storage & R2", icon: "folder" },
   ];

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-helpers";
+import { toAbsoluteUrl } from "@/lib/utils/url";
 
 export const dynamic = "force-dynamic";
 
@@ -53,9 +54,13 @@ export async function GET(req: NextRequest) {
     ]);
 
     const totalPages = Math.max(1, Math.ceil(total / limit));
+    const mappedEdits = edits.map((e) => ({
+      ...e,
+      image: toAbsoluteUrl(e.image),
+    }));
 
     return NextResponse.json({
-      edits,
+      edits: mappedEdits,
       projects,
       pagination: {
         page,

@@ -1,8 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { PromptBar, type GenerateFormValues } from "@/components/video-studio/PromptBar";
 import { CustomVideoPlayer } from "@/components/video-studio/CustomVideoPlayer";
 import { VideoGallery, type VideoRecord } from "@/components/video-studio/VideoGallery";
+import { Scissors } from "lucide-react";
 
 export default function VideoStudioPage() {
   const [generating, setGenerating] = useState(false);
@@ -115,11 +117,20 @@ export default function VideoStudioPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-6xl mx-auto p-4 lg:p-8">
-      <div>
-        <h1 className="text-xl lg:text-2xl font-bold text-fg-0">Video Generation Studio</h1>
-        <p className="text-xs lg:text-sm text-fg-2 mt-1">
-          Generate cinematic AI videos from text or animate dishes and product images using Fal.ai and Cloudflare R2.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl lg:text-2xl font-bold text-fg-0">Video Generation Studio</h1>
+          <p className="text-xs lg:text-sm text-fg-2 mt-1">
+            Generate cinematic AI videos from text or animate dishes and product images using Fal.ai and Cloudflare R2.
+          </p>
+        </div>
+        <Link
+          href={activeVideo?.videoUrl ? `/studio/video/editor?videoUrl=${encodeURIComponent(activeVideo.videoUrl)}` : "/studio/video/editor"}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-bg-1 border border-line hover:border-accent text-fg-0 text-xs font-semibold shadow-sm transition-colors shrink-0"
+        >
+          <Scissors className="w-4 h-4 text-accent" />
+          Open Video Editor
+        </Link>
       </div>
 
       {/* Generation Bar */}
