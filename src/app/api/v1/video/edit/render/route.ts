@@ -24,6 +24,9 @@ export async function POST(req: NextRequest) {
       soundtrackVolume = 0.5,
       textOverlays = [],
       watermarkUrl,
+      watermarkPosition = "topRight",
+      watermarkOpacity = 0.85,
+      watermarkScale = 0.15,
       aspectRatio = "16:9",
       resolution = "hd",
       format = "mp4",
@@ -44,6 +47,9 @@ export async function POST(req: NextRequest) {
       soundtrackVolume,
       textOverlays,
       watermarkUrl,
+      watermarkPosition,
+      watermarkOpacity,
+      watermarkScale,
     });
 
     // Calculate total duration

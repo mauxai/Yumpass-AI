@@ -199,6 +199,9 @@ export function buildMultiClipTimeline({
   soundtrackVolume = 0.5,
   textOverlays = [],
   watermarkUrl,
+  watermarkPosition = "topRight",
+  watermarkOpacity = 0.85,
+  watermarkScale = 0.15,
 }: {
   clips: {
     videoUrl: string;
@@ -209,6 +212,9 @@ export function buildMultiClipTimeline({
     transitionOut?: ShotstackTransition["out"];
     fit?: ShotstackClip["fit"];
     filter?: ShotstackClip["filter"];
+    effect?: ShotstackClip["effect"];
+    speed?: number;
+    volume?: number;
   }[];
   soundtrackUrl?: string;
   soundtrackVolume?: number;
@@ -216,6 +222,7 @@ export function buildMultiClipTimeline({
     text: string;
     style?: string;
     color?: string;
+    background?: string;
     size?: string;
     position?: ShotstackClip["position"];
     start: number;
@@ -224,6 +231,9 @@ export function buildMultiClipTimeline({
     transitionOut?: ShotstackTransition["out"];
   }[];
   watermarkUrl?: string;
+  watermarkPosition?: "topRight" | "topLeft" | "bottomRight" | "bottomLeft" | "center";
+  watermarkOpacity?: number;
+  watermarkScale?: number;
 }): ShotstackTimeline {
   const tracks: ShotstackTrack[] = [];
 
@@ -239,10 +249,10 @@ export function buildMultiClipTimeline({
           },
           start: 0,
           length: totalDuration || 5,
-          position: "topRight",
-          scale: 0.15,
+          position: watermarkPosition,
+          scale: watermarkScale,
           offset: { x: -0.05, y: -0.05 },
-          opacity: 0.85,
+          opacity: watermarkOpacity,
         },
       ],
     });
@@ -257,6 +267,7 @@ export function buildMultiClipTimeline({
           text: t.text,
           style: t.style || "minimal",
           color: t.color || "#ffffff",
+          background: t.background,
           size: t.size || "medium",
         },
         start: t.start,
@@ -281,11 +292,13 @@ export function buildMultiClipTimeline({
         type: "video",
         src: clip.videoUrl,
         trim: clip.trim || 0,
+        volume: clip.volume !== undefined ? clip.volume : 1,
       },
       start: startTime,
       length: clip.length,
       fit: clip.fit || "cover",
       filter: clip.filter,
+      effect: clip.effect,
       transition: (clip.transitionIn || clip.transitionOut) ? {
         in: clip.transitionIn,
         out: clip.transitionOut,
