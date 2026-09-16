@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Film,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 
 export interface EditClipItem {
@@ -79,6 +80,48 @@ export function VideoEditorStudio({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activePreviewUrl, setActivePreviewUrl] = useState<string | null>(null);
+
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>, type: "video" | "audio") {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isVideo = type === "video";
+    if (isVideo) setUploadingVideo(true);
+    else setUploadingAudio(true);
+
+    const form = new FormData();
+    form.append("file", file);
+    form.append("type", type);
+
+    try {
+      const res = await fetch("/api/v1/video/edit/upload", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to upload file");
+        return;
+      }
+
+      if (isVideo) {
+        addClip(data.url);
+      } else {
+        setSoundtrackUrl(data.url);
+      }
+    } catch (err: any) {
+      alert(err.message || "Network error during upload");
+    } finally {
+      if (isVideo) setUploadingVideo(false);
+      else setUploadingAudio(false);
+      e.target.value = "";
+    }
+  }
 
   // Load generated videos and user credits
   useEffect(() => {
@@ -431,28 +474,49 @@ export function VideoEditorStudio({
               </div>
             )}
 
-            {/* Custom URL addition */}
-            <div className="flex gap-2 pt-2 border-t border-line">
-              <Input
-                placeholder="Or paste video URL (MP4)..."
-                value={customClipUrl}
-                onChange={(e) => setCustomClipUrl(e.target.value)}
-                className="text-xs"
+            {/* Upload Video & Custom URL row */}
+            <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-line">
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/mp4,video/quicktime,video/webm"
+                onChange={(e) => handleFileUpload(e, "video")}
+                className="hidden"
               />
               <Button
                 type="button"
                 variant="default"
                 size="sm"
-                onClick={() => {
-                  if (customClipUrl.trim()) {
-                    addClip(customClipUrl.trim());
-                    setCustomClipUrl("");
-                  }
-                }}
+                disabled={uploadingVideo}
+                onClick={() => videoInputRef.current?.click()}
+                className="shrink-0"
               >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Add
+                <Upload className={`w-3.5 h-3.5 mr-1 ${uploadingVideo ? "animate-spin" : ""}`} />
+                {uploadingVideo ? "Uploading..." : "Upload Video File"}
               </Button>
+
+              <div className="flex gap-2 flex-1">
+                <Input
+                  placeholder="Or paste video URL (MP4, WebM)..."
+                  value={customClipUrl}
+                  onChange={(e) => setCustomClipUrl(e.target.value)}
+                  className="text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    if (customClipUrl.trim()) {
+                      addClip(customClipUrl.trim());
+                      setCustomClipUrl("");
+                    }
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  Add
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -542,7 +606,25 @@ export function VideoEditorStudio({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 space-y-1.5">
-                <Label className="text-xs text-fg-2">Audio URL (MP3)</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-fg-2">Audio URL (MP3 / WAV)</Label>
+                  <button
+                    type="button"
+                    onClick={() => audioInputRef.current?.click()}
+                    disabled={uploadingAudio}
+                    className="text-[11px] text-accent hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Upload className={`w-3 h-3 ${uploadingAudio ? "animate-spin" : ""}`} />
+                    {uploadingAudio ? "Uploading..." : "Upload Audio File"}
+                  </button>
+                  <input
+                    ref={audioInputRef}
+                    type="file"
+                    accept="audio/mp3,audio/wav,audio/m4a"
+                    onChange={(e) => handleFileUpload(e, "audio")}
+                    className="hidden"
+                  />
+                </div>
                 <Input
                   value={soundtrackUrl}
                   onChange={(e) => setSoundtrackUrl(e.target.value)}
