@@ -70,7 +70,7 @@ export function VideoEditorStudio({
   const [editHistory, setEditHistory] = useState<VideoEditRecord[]>([]);
   const [activeEdit, setActiveEdit] = useState<VideoEditRecord | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [userCredits, setUserCredits] = useState(10);
+  const [userCredits, setUserCredits] = useState<number | null>(null);
 
   // New clip input
   const [customClipUrl, setCustomClipUrl] = useState("");
@@ -100,7 +100,16 @@ export function VideoEditorStudio({
       const res = await fetch("/api/v1/user/credits");
       if (res.ok) {
         const data = await res.json();
-        setUserCredits(data.creditsTotal - data.creditsUsed);
+        setUserCredits(data.creditsRemaining ?? Math.max(0, data.creditsTotal - data.creditsUsed));
+        return;
+      }
+      // Fallback to /api/v1/user/profile
+      const pRes = await fetch("/api/v1/user/profile");
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        if (pData.user) {
+          setUserCredits(Math.max(0, pData.user.creditsTotal - pData.user.creditsUsed));
+        }
       }
     } catch {}
   }
@@ -234,7 +243,7 @@ export function VideoEditorStudio({
       const newEdit = data.edit;
       setActiveEdit(newEdit);
       setEditHistory((prev) => [newEdit, ...prev]);
-      setUserCredits((c) => Math.max(0, c - (newEdit.creditCost || 3)));
+      setUserCredits((c) => (c !== null ? Math.max(0, c - (newEdit.creditCost || 3)) : 0));
     } catch (err: any) {
       alert(err.message || "Failed to render video edit");
       setRendering(false);
@@ -279,7 +288,7 @@ export function VideoEditorStudio({
           <div className="px-3 py-1.5 rounded-lg border border-line bg-bg-1 flex items-center gap-2 text-xs text-fg-1">
             <Sparkles className="w-3.5 h-3.5 text-accent" />
             <span>Available Credits:</span>
-            <strong className="text-fg-0">{userCredits}</strong>
+            <strong className="text-fg-0">{userCredits !== null ? userCredits : "..."}</strong>
           </div>
           <Button
             onClick={handleRender}

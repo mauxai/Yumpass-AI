@@ -23,7 +23,15 @@ export default function VideoStudioPage() {
       const res = await fetch("/api/v1/user/credits");
       if (res.ok) {
         const data = await res.json();
-        setUserCredits(data.creditsTotal - data.creditsUsed);
+        setUserCredits(data.creditsRemaining ?? Math.max(0, data.creditsTotal - data.creditsUsed));
+        return;
+      }
+      const pRes = await fetch("/api/v1/user/profile");
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        if (pData.user) {
+          setUserCredits(Math.max(0, pData.user.creditsTotal - pData.user.creditsUsed));
+        }
       }
     } catch {
       // Fallback credit amount
