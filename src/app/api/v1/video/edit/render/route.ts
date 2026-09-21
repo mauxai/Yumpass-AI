@@ -40,20 +40,60 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Determine server origin for resolving relative media URLs
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+    const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+    const envAppUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+    const serverOrigin = envAppUrl || (host ? `${proto}://${host}` : "");
+
+    const toAbsoluteUrl = (url?: string): string | undefined => {
+      if (!url || typeof url !== "string") return undefined;
+      const trimmed = url.trim();
+      if (!trimmed) return undefined;
+      if (trimmed.startsWith("/")) {
+        return serverOrigin ? `${serverOrigin}${trimmed}` : trimmed;
+      }
+      return trimmed;
+    };
+
+    // Normalize clips and media URLs
+    const normalizedClips = clips.map((c: any) => ({
+      ...c,
+      videoUrl: toAbsoluteUrl(c.videoUrl) || c.videoUrl,
+    }));
+    const normalizedSoundtrack = toAbsoluteUrl(soundtrackUrl);
+    const normalizedWatermark = toAbsoluteUrl(watermarkUrl);
+
+    // Validate that assets are not hosted on localhost (Shotstack is a cloud renderer that cannot reach localhost)
+    const hasLocalhostAsset =
+      normalizedClips.some((c: any) => c.videoUrl?.includes("localhost") || c.videoUrl?.includes("127.0.0.1")) ||
+      (normalizedSoundtrack && (normalizedSoundtrack.includes("localhost") || normalizedSoundtrack.includes("127.0.0.1"))) ||
+      (normalizedWatermark && (normalizedWatermark.includes("localhost") || normalizedWatermark.includes("127.0.0.1")));
+
+    if (hasLocalhostAsset) {
+      return NextResponse.json(
+        {
+          error:
+            "Shotstack cloud renderer cannot access media assets hosted on 'localhost'. In development, please configure a public tunnel/domain (e.g. NEXT_PUBLIC_APP_URL) or S3 storage so Shotstack can download your clips.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Determine timeline
     const timeline = customTimeline || buildMultiClipTimeline({
-      clips,
-      soundtrackUrl,
+      clips: normalizedClips,
+      soundtrackUrl: normalizedSoundtrack,
       soundtrackVolume,
       textOverlays,
-      watermarkUrl,
+      watermarkUrl: normalizedWatermark,
       watermarkPosition,
       watermarkOpacity,
       watermarkScale,
     });
 
     // Calculate total duration
-    const duration = clips.reduce(
+    const duration = normalizedClips.reduce(
       (sum: number, c: { length: number }) => sum + (Number(c.length) || 0),
       0
     );
@@ -88,8 +128,10 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Assemble Shotstack render payload
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
-    const callbackUrl = appUrl ? `${appUrl}/api/v1/video/edit/webhook` : undefined;
+    const isLocal = !serverOrigin || serverOrigin.includes("localhost") || serverOrigin.includes("127.0.0.1");
+    const callbackUrl = (!isLocal && serverOrigin.startsWith("http"))
+      ? `${serverOrigin}/api/v1/video/edit/webhook`
+      : undefined;
 
     const output: ShotstackOutput = {
       format: (format as any) || "mp4",

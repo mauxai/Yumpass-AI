@@ -27,8 +27,26 @@ export interface ShotstackClip {
   position?: "top" | "topRight" | "right" | "bottomRight" | "bottom" | "bottomLeft" | "left" | "topLeft" | "center";
   offset?: { x: number; y: number };
   transition?: ShotstackTransition;
-  effect?: "zoomIn" | "zoomOut" | "slideSlow" | "slideFast";
-  filter?: "greyscale" | "sepia" | "blur" | "boost" | "contrast" | "darken" | "lighten";
+  effect?:
+    | "zoomIn"
+    | "zoomInSlow"
+    | "zoomInFast"
+    | "zoomOut"
+    | "zoomOutSlow"
+    | "zoomOutFast"
+    | "slideLeft"
+    | "slideLeftSlow"
+    | "slideLeftFast"
+    | "slideRight"
+    | "slideRightSlow"
+    | "slideRightFast"
+    | "slideUp"
+    | "slideUpSlow"
+    | "slideUpFast"
+    | "slideDown"
+    | "slideDownSlow"
+    | "slideDownFast";
+  filter?: "greyscale" | "sepia" | "blur" | "boost" | "contrast" | "darken" | "lighten" | "muted" | "negative";
   opacity?: number;
 }
 
@@ -151,7 +169,28 @@ export async function renderShotstackTimeline(
   const data = await res.json();
 
   if (!res.ok || !data.success) {
-    const errMsg = data.message || data.error || `Shotstack render submission failed with HTTP ${res.status}`;
+    console.error("Shotstack render error payload:", JSON.stringify(payload, null, 2));
+    console.error("Shotstack render error response:", JSON.stringify(data, null, 2));
+
+    let detailStr = "";
+    if (data.response?.error?.details) {
+      if (Array.isArray(data.response.error.details)) {
+        detailStr = data.response.error.details
+          .map((d: any) => (typeof d === "string" ? d : (d.message || JSON.stringify(d))))
+          .join("; ");
+      } else {
+        detailStr = JSON.stringify(data.response.error.details);
+      }
+    }
+
+    const errMsg =
+      detailStr ||
+      data.response?.error?.message ||
+      data.response?.message ||
+      (data.message && data.message !== "Bad Request" ? data.message : null) ||
+      data.error ||
+      `Shotstack render submission failed with HTTP ${res.status}`;
+
     throw new Error(errMsg);
   }
 
@@ -238,21 +277,21 @@ export function buildMultiClipTimeline({
   const tracks: ShotstackTrack[] = [];
 
   // Track 1 (Top layer): Watermark (if provided)
-  if (watermarkUrl) {
-    const totalDuration = clips.reduce((acc, c) => acc + c.length, 0);
+  if (watermarkUrl && watermarkUrl.trim()) {
+    const totalDuration = clips.reduce((acc, c) => acc + (Number(c.length) || 0), 0);
     tracks.push({
       clips: [
         {
           asset: {
             type: "image",
-            src: watermarkUrl,
+            src: watermarkUrl.trim(),
           },
           start: 0,
           length: totalDuration || 5,
-          position: watermarkPosition,
-          scale: watermarkScale,
+          position: watermarkPosition || "topRight",
+          scale: watermarkScale || 0.15,
           offset: { x: -0.05, y: -0.05 },
-          opacity: watermarkOpacity,
+          opacity: watermarkOpacity ?? 0.85,
         },
       ],
     });
@@ -261,49 +300,90 @@ export function buildMultiClipTimeline({
   // Track 2: Text & Title overlays
   if (textOverlays.length > 0) {
     tracks.push({
-      clips: textOverlays.map((t) => ({
-        asset: {
+      clips: textOverlays.map((t) => {
+        const titleAsset: ShotstackAsset = {
           type: "title",
-          text: t.text,
+          text: t.text || " ",
           style: t.style || "minimal",
           color: t.color || "#ffffff",
-          background: t.background,
           size: t.size || "medium",
-        },
-        start: t.start,
-        length: t.length,
-        position: t.position || "center",
-        transition: (t.transitionIn || t.transitionOut) ? {
-          in: t.transitionIn,
-          out: t.transitionOut,
-        } : undefined,
-      })),
+        };
+        if (t.background && t.background.trim() && t.background !== "none" && t.background !== "transparent") {
+          titleAsset.background = t.background.trim();
+        }
+
+        const titleClip: ShotstackClip = {
+          asset: titleAsset,
+          start: Number(t.start) || 0,
+          length: Number(t.length) || 3,
+          position: t.position || "center",
+        };
+
+        const tIn = t.transitionIn && (t.transitionIn as string) !== "none" ? t.transitionIn : undefined;
+        const tOut = t.transitionOut && (t.transitionOut as string) !== "none" ? t.transitionOut : undefined;
+        if (tIn || tOut) {
+          titleClip.transition = {
+            ...(tIn ? { in: tIn } : {}),
+            ...(tOut ? { out: tOut } : {}),
+          };
+        }
+
+        return titleClip;
+      }),
     });
   }
 
   // Track 3: Video sequence clips (sequential timeline)
   let currentStart = 0;
   const videoClips: ShotstackClip[] = clips.map((clip) => {
-    const startTime = clip.start !== undefined ? clip.start : currentStart;
-    currentStart = startTime + clip.length;
+    const startTime = clip.start !== undefined ? Number(clip.start) : currentStart;
+    const clipLength = Number(clip.length) || 5;
+    currentStart = startTime + clipLength;
 
-    return {
-      asset: {
-        type: "video",
-        src: clip.videoUrl,
-        trim: clip.trim || 0,
-        volume: clip.volume !== undefined ? clip.volume : 1,
-      },
-      start: startTime,
-      length: clip.length,
-      fit: clip.fit || "cover",
-      filter: clip.filter,
-      effect: clip.effect,
-      transition: (clip.transitionIn || clip.transitionOut) ? {
-        in: clip.transitionIn,
-        out: clip.transitionOut,
-      } : undefined,
+    const assetObj: ShotstackAsset = {
+      type: "video",
+      src: clip.videoUrl,
     };
+
+    if (typeof clip.trim === "number" && clip.trim > 0) {
+      assetObj.trim = clip.trim;
+    }
+
+    if (typeof clip.volume === "number" && !isNaN(clip.volume)) {
+      assetObj.volume = Math.max(0, Math.min(1, clip.volume));
+    }
+
+    const shotstackClip: ShotstackClip = {
+      asset: assetObj,
+      start: startTime,
+      length: clipLength,
+      fit: clip.fit && ["cover", "contain", "crop", "none"].includes(clip.fit) ? clip.fit : "cover",
+    };
+
+    // Filter: only pass valid Shotstack filters, never "none"
+    if (clip.filter && (clip.filter as string) !== "none") {
+      shotstackClip.filter = clip.filter;
+    }
+
+    // Effect: only pass valid Shotstack effects, never "none"
+    if (clip.effect && (clip.effect as string) !== "none") {
+      let mappedEffect = clip.effect as string;
+      if (mappedEffect === "slideSlow") mappedEffect = "slideLeftSlow";
+      if (mappedEffect === "slideFast") mappedEffect = "slideLeftFast";
+      shotstackClip.effect = mappedEffect as any;
+    }
+
+    // Transitions: never pass undefined or "none" in transition object
+    const transIn = clip.transitionIn && (clip.transitionIn as string) !== "none" ? clip.transitionIn : undefined;
+    const transOut = clip.transitionOut && (clip.transitionOut as string) !== "none" ? clip.transitionOut : undefined;
+    if (transIn || transOut) {
+      shotstackClip.transition = {
+        ...(transIn ? { in: transIn } : {}),
+        ...(transOut ? { out: transOut } : {}),
+      };
+    }
+
+    return shotstackClip;
   });
 
   tracks.push({ clips: videoClips });
@@ -313,10 +393,10 @@ export function buildMultiClipTimeline({
     tracks,
   };
 
-  if (soundtrackUrl) {
+  if (soundtrackUrl && soundtrackUrl.trim()) {
     timeline.soundtrack = {
-      src: soundtrackUrl,
-      volume: soundtrackVolume,
+      src: soundtrackUrl.trim(),
+      volume: typeof soundtrackVolume === "number" ? Math.max(0, Math.min(1, soundtrackVolume)) : 0.5,
       effect: "fadeInFadeOut",
     };
   }

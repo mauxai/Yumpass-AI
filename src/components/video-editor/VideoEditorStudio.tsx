@@ -46,11 +46,19 @@ export type FilterType =
   | "darken"
   | "lighten";
 
-export type MotionEffectType = "none" | "zoomIn" | "zoomOut" | "slideSlow" | "slideFast";
+export type MotionEffectType =
+  | "none"
+  | "zoomIn"
+  | "zoomOut"
+  | "slideLeftSlow"
+  | "slideRightSlow"
+  | "slideUpSlow"
+  | "slideDownSlow";
 
 export interface EditClipItem {
   id: string;
   videoUrl: string;
+  previewUrl?: string;
   length: number;
   trim: number;
   transitionIn?: TransitionType;
@@ -60,6 +68,7 @@ export interface EditClipItem {
   fit?: "cover" | "contain" | "crop";
   speed?: number;
   volume?: number;
+  uploading?: boolean;
 }
 
 export interface TextOverlayItem {
@@ -194,7 +203,7 @@ export function VideoEditorStudio({
     return textOverlays.find((t) => t.id === selectedTextId) || null;
   }, [textOverlays, selectedTextId]);
 
-  // Handle media file upload
+  // Handle media file upload with instant local preview
   async function handleFileUpload(
     e: React.ChangeEvent<HTMLInputElement>,
     type: "video" | "audio" | "watermark"
@@ -202,40 +211,117 @@ export function VideoEditorStudio({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (type === "video") setUploadingVideo(true);
-    else if (type === "audio") setUploadingAudio(true);
-    else setUploadingWatermark(true);
+    if (type === "video") {
+      setUploadingVideo(true);
+      const localBlobUrl = URL.createObjectURL(file);
+      const tempClipId = Math.random().toString(36).substring(7);
 
-    const form = new FormData();
-    form.append("file", file);
-    form.append("type", type === "audio" ? "audio" : "video");
+      // Probe real video duration instantaneously from file header
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      probe.src = localBlobUrl;
 
-    try {
-      const res = await fetch("/api/v1/video/edit/upload", {
+      const setupClip = (durationSec: number) => {
+        setClips((prev) => [
+          ...prev,
+          {
+            id: tempClipId,
+            videoUrl: localBlobUrl,
+            previewUrl: localBlobUrl,
+            length: durationSec,
+            trim: 0,
+            transitionIn: prev.length > 0 ? "fade" : undefined,
+            filter: "none",
+            effect: "none",
+            fit: "cover",
+            volume: 1,
+            uploading: true,
+          },
+        ]);
+        setSelectedClipId(tempClipId);
+      };
+
+      probe.onloadedmetadata = () => {
+        const realDuration = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
+        setupClip(realDuration);
+      };
+
+      probe.onerror = () => {
+        setupClip(5);
+      };
+
+      // Upload in background to avoid blocking the user
+      const form = new FormData();
+      form.append("file", file);
+      form.append("type", "video");
+
+      fetch("/api/v1/video/edit/upload", {
         method: "POST",
         body: form,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Failed to upload file");
-        return;
-      }
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Failed to upload video clip");
+          setClips((prev) =>
+            prev.map((c) =>
+              c.id === tempClipId
+                ? { ...c, videoUrl: data.url, uploading: false }
+                : c
+            )
+          );
+        })
+        .catch((err: any) => {
+          alert(err.message || "Failed to upload video clip to server");
+          setClips((prev) => prev.filter((c) => c.id !== tempClipId));
+        })
+        .finally(() => {
+          setUploadingVideo(false);
+        });
+    } else if (type === "audio") {
+      setUploadingAudio(true);
+      const localBlobUrl = URL.createObjectURL(file);
+      setSoundtrackUrl(localBlobUrl);
 
-      if (type === "video") {
-        addClip(data.url);
-      } else if (type === "audio") {
-        setSoundtrackUrl(data.url);
-      } else {
-        setWatermarkUrl(data.url);
-      }
-    } catch (err: any) {
-      alert(err.message || "Network error during upload");
-    } finally {
-      if (type === "video") setUploadingVideo(false);
-      else if (type === "audio") setUploadingAudio(false);
-      else setUploadingWatermark(false);
-      e.target.value = "";
+      const form = new FormData();
+      form.append("file", file);
+      form.append("type", "audio");
+
+      fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Failed to upload soundtrack");
+          setSoundtrackUrl(data.url);
+        })
+        .catch((err: any) => {
+          alert(err.message || "Failed to upload audio file");
+        })
+        .finally(() => {
+          setUploadingAudio(false);
+        });
+    } else {
+      setUploadingWatermark(true);
+      const localBlobUrl = URL.createObjectURL(file);
+      setWatermarkUrl(localBlobUrl);
+
+      const form = new FormData();
+      form.append("file", file);
+      form.append("type", "video");
+
+      fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Failed to upload logo watermark");
+          setWatermarkUrl(data.url);
+        })
+        .catch((err: any) => {
+          alert(err.message || "Failed to upload logo");
+        })
+        .finally(() => {
+          setUploadingWatermark(false);
+        });
     }
+
+    e.target.value = "";
   }
 
   // Load initial data
@@ -332,6 +418,59 @@ export function VideoEditorStudio({
   // -------------------------------------------------------------
   // Real-Time Playhead Transport Loop & Video Sync
   // -------------------------------------------------------------
+  const currentVideoSrcRef = useRef<string>("");
+
+  // Synchronize HTML5 video element when activeClip source changes
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !activeClipInfo) return;
+
+    const targetUrl = activeClipInfo.previewUrl || activeClipInfo.videoUrl;
+    const clipOffset = Math.max(0, currentTime - activeClipInfo.start);
+    const targetVideoTime = (activeClipInfo.trim || 0) + clipOffset;
+
+    // If different video source
+    if (currentVideoSrcRef.current !== targetUrl && targetUrl) {
+      currentVideoSrcRef.current = targetUrl;
+      video.src = targetUrl;
+      video.load();
+      video.onloadedmetadata = () => {
+        video.currentTime = targetVideoTime;
+        if (isPlaying) {
+          video.play().catch(() => {});
+        }
+      };
+      return;
+    }
+
+    if (!isPlaying) {
+      if (Math.abs(video.currentTime - targetVideoTime) > 0.05) {
+        video.currentTime = targetVideoTime;
+      }
+      if (!video.paused) {
+        video.pause();
+      }
+    }
+
+    // Clip volume
+    video.volume = activeClipInfo.volume !== undefined ? activeClipInfo.volume : 1;
+  }, [activeClipInfo?.id, activeClipInfo?.previewUrl, activeClipInfo?.videoUrl, activeClipInfo?.trim, isPlaying]);
+
+  // When paused and currentTime changes (scrubbing, trim changes, manual seek)
+  useEffect(() => {
+    if (isPlaying) return;
+    const video = videoRef.current;
+    if (!video || !activeClipInfo) return;
+
+    const clipOffset = Math.max(0, currentTime - activeClipInfo.start);
+    const targetVideoTime = (activeClipInfo.trim || 0) + clipOffset;
+
+    if (Math.abs(video.currentTime - targetVideoTime) > 0.05) {
+      video.currentTime = targetVideoTime;
+    }
+  }, [currentTime, isPlaying, activeClipInfo]);
+
+  // Smooth playback loop driven by HTML5 video playback
   useEffect(() => {
     if (!isPlaying) {
       if (videoRef.current && !videoRef.current.paused) {
@@ -348,62 +487,53 @@ export function VideoEditorStudio({
       return;
     }
 
-    let lastTimestamp = performance.now();
+    const video = videoRef.current;
+    if (video && video.paused) {
+      video.play().catch(() => {});
+    }
+
     let animationFrameId: number;
+    let lastTime = performance.now();
 
-    const tick = (now: number) => {
-      const deltaSec = (now - lastTimestamp) / 1000;
-      lastTimestamp = now;
+    const tick = () => {
+      const vid = videoRef.current;
+      if (vid && activeClipInfo && !vid.seeking) {
+        const trim = activeClipInfo.trim || 0;
+        const elapsedInClip = Math.max(0, vid.currentTime - trim);
 
-      setCurrentTime((prev) => {
-        const nextTime = prev + deltaSec;
-        if (nextTime >= totalDuration) {
-          setIsPlaying(false);
-          return 0; // loop back to start
+        if (elapsedInClip >= activeClipInfo.length) {
+          const currentIdx = clipsWithTiming.findIndex((c) => c.id === activeClipInfo.id);
+          if (currentIdx >= 0 && currentIdx < clipsWithTiming.length - 1) {
+            const nextClip = clipsWithTiming[currentIdx + 1];
+            setCurrentTime(nextClip.start);
+          } else {
+            setIsPlaying(false);
+            setCurrentTime(0);
+            return;
+          }
+        } else {
+          setCurrentTime(activeClipInfo.start + elapsedInClip);
         }
-        return nextTime;
-      });
+      } else if (!vid) {
+        const now = performance.now();
+        const deltaSec = (now - lastTime) / 1000;
+        lastTime = now;
+        setCurrentTime((prev) => {
+          const next = prev + deltaSec;
+          if (next >= totalDuration) {
+            setIsPlaying(false);
+            return 0;
+          }
+          return next;
+        });
+      }
 
       animationFrameId = requestAnimationFrame(tick);
     };
 
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isPlaying, totalDuration]);
-
-  // Synchronize HTML5 video element when activeClip or playhead changes
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !activeClipInfo) return;
-
-    const targetUrl = activeClipInfo.videoUrl;
-    const clipOffset = Math.max(0, currentTime - activeClipInfo.start);
-    const targetVideoTime = (activeClipInfo.trim || 0) + clipOffset;
-
-    // If different video source
-    if (video.src !== targetUrl && targetUrl) {
-      video.src = targetUrl;
-      video.currentTime = targetVideoTime;
-      if (isPlaying) {
-        video.play().catch(() => {});
-      }
-      return;
-    }
-
-    // Same source: check drift and align
-    if (Math.abs(video.currentTime - targetVideoTime) > 0.35) {
-      video.currentTime = targetVideoTime;
-    }
-
-    if (isPlaying && video.paused) {
-      video.play().catch(() => {});
-    } else if (!isPlaying && !video.paused) {
-      video.pause();
-    }
-
-    // Clip volume
-    video.volume = activeClipInfo.volume !== undefined ? activeClipInfo.volume : 1;
-  }, [activeClipInfo, currentTime, isPlaying]);
+  }, [isPlaying, totalDuration, activeClipInfo, clipsWithTiming]);
 
   // Synchronize audio soundtrack
   useEffect(() => {
@@ -424,12 +554,13 @@ export function VideoEditorStudio({
   // -------------------------------------------------------------
   // Timeline Actions: Add, Split, Reorder, Trim, Delete
   // -------------------------------------------------------------
-  function addClip(url: string) {
+  function addClip(url: string, duration?: number, previewUrl?: string) {
     if (!url) return;
     const newClip: EditClipItem = {
       id: Math.random().toString(36).substring(7),
       videoUrl: url,
-      length: 5,
+      previewUrl: previewUrl || url,
+      length: duration || 5,
       trim: 0,
       transitionIn: clips.length > 0 ? "fade" : undefined,
       filter: "none",
@@ -525,18 +656,51 @@ export function VideoEditorStudio({
   }
 
   // Handle timeline scrubber drag/click
-  function handleTimelineSeek(e: React.MouseEvent<HTMLDivElement>) {
+  const isDraggingRulerRef = useRef(false);
+
+  function updateSeekFromX(clientX: number) {
     if (!timelineRulerRef.current) return;
     const rect = timelineRulerRef.current.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
+    const clickX = clientX - rect.left;
     const newTime = Math.max(0, Math.min(totalDuration, clickX / zoom));
     setCurrentTime(Math.round(newTime * 10) / 10);
+  }
+
+  function handleRulerMouseDown(e: React.MouseEvent<HTMLDivElement>) {
+    isDraggingRulerRef.current = true;
+    if (isPlaying) setIsPlaying(false);
+    updateSeekFromX(e.clientX);
+
+    const handleMouseMove = (ev: MouseEvent) => {
+      if (isDraggingRulerRef.current) {
+        updateSeekFromX(ev.clientX);
+      }
+    };
+
+    const handleMouseUp = () => {
+      isDraggingRulerRef.current = false;
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+  }
+
+  function handleTimelineSeek(e: React.MouseEvent<HTMLDivElement>) {
+    updateSeekFromX(e.clientX);
   }
 
   // Submit Render
   async function handleRender() {
     if (clips.length === 0) {
       alert("Please add at least one video clip to the timeline.");
+      return;
+    }
+
+    const stillUploading = clips.some((c) => c.uploading || (c.videoUrl && c.videoUrl.startsWith("blob:")));
+    if (stillUploading) {
+      alert("Please wait a moment for all video clips to finish uploading to the server before rendering.");
       return;
     }
 
@@ -547,11 +711,15 @@ export function VideoEditorStudio({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          clips,
-          soundtrackUrl: soundtrackUrl.trim() || undefined,
+          clips: clips.map((c) => ({
+            ...c,
+            // Pass server videoUrl
+            videoUrl: c.videoUrl,
+          })),
+          soundtrackUrl: soundtrackUrl.startsWith("blob:") ? undefined : (soundtrackUrl.trim() || undefined),
           soundtrackVolume,
           textOverlays,
-          watermarkUrl: watermarkUrl.trim() || undefined,
+          watermarkUrl: watermarkUrl.startsWith("blob:") ? undefined : (watermarkUrl.trim() || undefined),
           watermarkPosition,
           watermarkOpacity,
           watermarkScale,
@@ -689,7 +857,7 @@ export function VideoEditorStudio({
                     muted={activeClipInfo.volume === 0}
                     style={{
                       filter: CSS_FILTER_MAP[activeClipInfo.filter || "none"],
-                      objectFit: activeClipInfo.fit || "cover",
+                      objectFit: activeClipInfo.fit === "crop" ? "cover" : (activeClipInfo.fit || "cover"),
                     }}
                     className="w-full h-full transition-all duration-300"
                   />
@@ -947,8 +1115,10 @@ export function VideoEditorStudio({
                         <option value="none">Static (None)</option>
                         <option value="zoomIn">Cinematic Zoom In</option>
                         <option value="zoomOut">Cinematic Zoom Out</option>
-                        <option value="slideSlow">Slow Pan Slide</option>
-                        <option value="slideFast">Fast Dynamic Slide</option>
+                        <option value="slideLeftSlow">Slow Pan Left</option>
+                        <option value="slideRightSlow">Slow Pan Right</option>
+                        <option value="slideUpSlow">Slow Pan Up</option>
+                        <option value="slideDownSlow">Slow Pan Down</option>
                       </select>
                     </div>
                   </div>
@@ -1383,7 +1553,7 @@ export function VideoEditorStudio({
             {/* Time Ruler (Seconds Marking) */}
             <div
               ref={timelineRulerRef}
-              onClick={handleTimelineSeek}
+              onMouseDown={handleRulerMouseDown}
               className="h-7 border-b border-line flex items-end cursor-pointer relative bg-bg-2/40 rounded-t"
             >
               {Array.from({ length: Math.ceil(totalDuration) + 5 }).map((_, sec) => (
@@ -1504,6 +1674,9 @@ export function VideoEditorStudio({
 
                     <div className="flex items-center justify-between pb-1 text-[10px] text-fg-3 font-mono">
                       <span>{clip.length}s</span>
+                      {clip.uploading && (
+                        <span className="text-amber-400 text-[9px] animate-pulse">☁ Uploading...</span>
+                      )}
                       {clip.filter && clip.filter !== "none" && (
                         <span className="text-accent text-[9px] capitalize">{clip.filter}</span>
                       )}
@@ -1575,7 +1748,17 @@ export function VideoEditorStudio({
               size="sm"
               onClick={() => {
                 if (customClipUrl.trim()) {
-                  addClip(customClipUrl.trim());
+                  const url = customClipUrl.trim();
+                  const probe = document.createElement("video");
+                  probe.preload = "metadata";
+                  probe.src = url;
+                  probe.onloadedmetadata = () => {
+                    const dur = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
+                    addClip(url, dur);
+                  };
+                  probe.onerror = () => {
+                    addClip(url, 5);
+                  };
                   setCustomClipUrl("");
                 }
               }}
@@ -1608,7 +1791,18 @@ export function VideoEditorStudio({
                 <button
                   key={v.id}
                   type="button"
-                  onClick={() => addClip(v.url)}
+                  onClick={() => {
+                    const probe = document.createElement("video");
+                    probe.preload = "metadata";
+                    probe.src = v.url;
+                    probe.onloadedmetadata = () => {
+                      const dur = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
+                      addClip(v.url, dur);
+                    };
+                    probe.onerror = () => {
+                      addClip(v.url, 5);
+                    };
+                  }}
                   className="group relative rounded-lg overflow-hidden border border-line hover:border-accent aspect-video bg-black flex items-center justify-center transition-all text-left"
                 >
                   <video src={v.url} className="w-full h-full object-cover" muted />

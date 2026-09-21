@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 const STORAGE_ROOT = path.join(process.cwd(), "public", "storage");
 
 const MIME: Record<string, string> = {
+  // Images
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
@@ -21,10 +22,23 @@ const MIME: Record<string, string> = {
   ".avif": "image/avif",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  // Videos
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".ogg": "video/ogg",
+  ".ogv": "video/ogg",
+  ".mov": "video/quicktime",
+  ".m4v": "video/x-m4v",
+  // Audios
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".weba": "audio/webm",
 };
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { path: string[] } },
 ) {
   const filePath = path.normalize(path.join(STORAGE_ROOT, ...params.path));
@@ -37,14 +51,53 @@ export async function GET(
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME[ext] ?? "application/octet-stream";
+  const fileSize = stat.size;
+  const rangeHeader = req.headers.get("range");
+
+  // HTTP Byte Range handling for instant progressive video streaming & seeking
+  if (rangeHeader) {
+    const parts = rangeHeader.replace(/bytes=/, "").split("-");
+    const start = parseInt(parts[0], 10);
+    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+
+    if (isNaN(start) || start >= fileSize || (parts[1] && end >= fileSize) || start > end) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: {
+          "Content-Range": `bytes */${fileSize}`,
+        },
+      });
+    }
+
+    const chunkSize = end - start + 1;
+    const stream = Readable.toWeb(
+      fs.createReadStream(filePath, { start, end })
+    ) as ReadableStream;
+
+    return new NextResponse(stream, {
+      status: 206,
+      headers: {
+        "Content-Range": `bytes ${start}-${end}/${fileSize}`,
+        "Accept-Ranges": "bytes",
+        "Content-Length": String(chunkSize),
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+
   const stream = Readable.toWeb(
-    fs.createReadStream(filePath),
+    fs.createReadStream(filePath)
   ) as ReadableStream;
 
   return new NextResponse(stream, {
+    status: 200,
     headers: {
-      "Content-Type": MIME[path.extname(filePath).toLowerCase()] ?? "application/octet-stream",
-      "Content-Length": String(stat.size),
+      "Accept-Ranges": "bytes",
+      "Content-Type": contentType,
+      "Content-Length": String(fileSize),
       // Stored files are content-addressed (unique name per upload), so they
       // are safe to cache forever.
       "Cache-Control": "public, max-age=31536000, immutable",

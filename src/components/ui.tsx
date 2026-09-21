@@ -2,7 +2,7 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
-type ButtonVariant = "default" | "primary" | "ghost";
+type ButtonVariant = "default" | "primary" | "ghost" | "outline";
 type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -31,6 +31,8 @@ export function Button({
       "bg-accent text-[var(--accent-fg)] border border-transparent font-semibold hover:brightness-110",
     ghost:
       "bg-transparent text-fg-1 border border-transparent hover:bg-bg-2",
+    outline:
+      "bg-transparent text-fg-0 border border-line hover:bg-bg-2",
   };
 
   const sizes: Record<ButtonSize, string> = {
