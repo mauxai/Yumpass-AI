@@ -70,6 +70,13 @@ export const razorpayGateway: PaymentGateway = {
     const creds = credentials as unknown as RazorpayCredentials;
     const currency = (config.currency || params.currency || "INR").toUpperCase();
 
+    // Cleanly strip placeholder without leaving a dangling empty session_id param
+    const callbackUrl = params.successUrl
+      .replace("session_id={CHECKOUT_SESSION_ID}&", "")
+      .replace("&session_id={CHECKOUT_SESSION_ID}", "")
+      .replace("session_id={CHECKOUT_SESSION_ID}", "")
+      .replace("{CHECKOUT_SESSION_ID}", "");
+
     const link = await razorpayFetch<RazorpayPaymentLink>(creds, "/payment_links", {
       method: "POST",
       body: JSON.stringify({
@@ -84,8 +91,8 @@ export const razorpayGateway: PaymentGateway = {
           planId:  params.planId,
           credits: String(params.credits),
         },
-        // Razorpay will GET this URL on completion
-        callback_url:    params.successUrl.replace("{CHECKOUT_SESSION_ID}", ""),
+        // Razorpay will GET this URL on completion and append razorpay_payment_link_id & razorpay_payment_id
+        callback_url:    callbackUrl,
         callback_method: "get",
       }),
     });
@@ -123,13 +130,17 @@ export const razorpayGateway: PaymentGateway = {
       link.status === "paid"      ? "paid"    :
       link.status === "cancelled" ? "failed"  : "pending";
 
+    const paymentId = link.payments?.items?.[0]?.id;
+    const gatewayRef = paymentId || link.id;
+
     return {
       userId,
       planId,
       credits,
       amount:     Number(link.amount) / 100,
       currency:   link.currency,
-      gatewayRef: link.id,
+      gatewayRef,
+      sessionId:  link.id,
       status,
     };
   },
@@ -160,34 +171,44 @@ export const razorpayGateway: PaymentGateway = {
       event: string;
       payload: {
         payment_link?: { entity: RazorpayPaymentLink };
-        payment?:      { entity: { id: string; status: string } };
+        payment?:      { entity: { id: string; status: string; amount?: number; currency?: string; notes?: Record<string, string> } };
+        order?:        { entity: { id: string; status: string; amount?: number; currency?: string; notes?: Record<string, string> } };
       };
     };
 
-    // Only handle paid payment-link events
-    if (payload.event !== "payment_link.paid") return null;
+    // Support payment_link.paid, payment.captured, and order.paid
+    const isPaidEvent =
+      payload.event === "payment_link.paid" ||
+      payload.event === "payment.captured" ||
+      payload.event === "order.paid";
 
-    const entity  = payload.payload.payment_link?.entity;
-    if (!entity) return null;
+    if (!isPaidEvent) return null;
 
-    const notes   = (entity.notes ?? {}) as Record<string, string>;
+    const linkEntity    = payload.payload.payment_link?.entity;
+    const paymentEntity = payload.payload.payment?.entity;
+    const orderEntity   = payload.payload.order?.entity;
+
+    const notes = ((linkEntity?.notes ?? paymentEntity?.notes ?? orderEntity?.notes) ?? {}) as Record<string, string>;
     const userId  = notes.userId;
     const planId  = notes.planId;
     const credits = parseInt(notes.credits ?? "0", 10);
 
     if (!userId || !planId) return null;
 
-    // Use the underlying payment id as the idempotency key if available
-    const gatewayRef =
-      payload.payload.payment?.entity?.id ?? entity.id;
+    const amount = Number(linkEntity?.amount ?? paymentEntity?.amount ?? orderEntity?.amount ?? 0) / 100;
+    const currency = linkEntity?.currency ?? paymentEntity?.currency ?? orderEntity?.currency ?? "INR";
+
+    const gatewayRef = paymentEntity?.id ?? linkEntity?.id ?? orderEntity?.id ?? "unknown";
+    const sessionId  = linkEntity?.id ?? undefined;
 
     return {
       userId,
       planId,
       credits,
-      amount:     Number(entity.amount) / 100,
-      currency:   entity.currency,
+      amount,
+      currency,
       gatewayRef,
+      sessionId,
       status:     "paid",
     };
   },

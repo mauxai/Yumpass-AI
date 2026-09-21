@@ -47,11 +47,14 @@ export async function POST(
     return NextResponse.json({ received: true });
   }
 
-  // Update billing session status
-  await prisma.billingSession.updateMany({
-    where: { sessionId: result.gatewayRef },
-    data:  { status: result.status },
-  });
+  // Update billing session status by either sessionId or gatewayRef
+  const refs = Array.from(new Set([result.gatewayRef, result.sessionId].filter(Boolean))) as string[];
+  if (refs.length > 0) {
+    await prisma.billingSession.updateMany({
+      where: { sessionId: { in: refs } },
+      data:  { status: result.status },
+    });
+  }
 
   if (result.status === "paid") {
     await grantCreditsForPayment(result, slug);

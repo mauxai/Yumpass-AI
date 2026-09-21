@@ -62,7 +62,16 @@ export async function POST(req: Request) {
     const currency       = (config.currency || systemCurrency.code).toLowerCase();
     const amountCents    = Math.round(Number(plan.price) * 100);
 
-    const origin = req.headers.get("origin") ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
+    const detectedOrigin = host ? `${proto}://${host}` : undefined;
+    const configAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+    const origin = (
+      req.headers.get("origin") ||
+      detectedOrigin ||
+      configAppUrl ||
+      new URL(req.url).origin
+    ).replace(/\/$/, "");
 
     // ── Panel flow: redirect back to the billing page; page shows toast ──
     // ── API flow:  redirect to JSON endpoint; app reads the response     ──

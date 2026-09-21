@@ -25,6 +25,8 @@ export interface PaymentResult {
   currency: string;
   /** Unique gateway reference — used as idempotency key */
   gatewayRef: string;
+  /** Original checkout session ID or payment link ID (used to match billing_sessions) */
+  sessionId?: string;
   status: "paid" | "failed" | "pending";
 }
 

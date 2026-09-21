@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ShellLayout } from "@/components/ShellLayout";
 import { Icon } from "@/components/Icon";
+import { NewProjectButton } from "@/components/NewProjectButton";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -100,13 +101,10 @@ export default async function GalleryPage({
             <div className="text-[12px] text-fg-3 max-w-[260px]">
               Start editing projects to build your gallery.
             </div>
-            <Link
-              href="/"
-              className="mt-2 h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-accent text-[var(--accent-fg)] text-[13px] font-medium"
-            >
-              <Icon name="plus" size={14} />
-              Create project
-            </Link>
+            <NewProjectButton
+              label="Create project"
+              className="mt-2 h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-accent text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+            />
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">

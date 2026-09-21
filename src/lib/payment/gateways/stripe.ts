@@ -20,6 +20,7 @@ function sessionToResult(session: Stripe.Checkout.Session): PaymentResult | null
     amount:     (session.amount_total ?? 0) / 100,
     currency:   (session.currency ?? "usd").toUpperCase(),
     gatewayRef: (session.payment_intent as string) ?? session.id,
+    sessionId:  session.id,
     status,
   };
 }

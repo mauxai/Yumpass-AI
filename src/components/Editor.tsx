@@ -271,6 +271,66 @@ export function Editor({
   const [showBefore, setShowBefore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const newProjectFileInputRef = useRef<HTMLInputElement>(null);
+  const [creatingProject, setCreatingProject] = useState(false);
+
+  async function handleNewProjectFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Invalid file", "Please select an image file.");
+      if (newProjectFileInputRef.current) newProjectFileInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File too large", "Image must be under 5 MB.");
+      if (newProjectFileInputRef.current) newProjectFileInputRef.current.value = "";
+      return;
+    }
+
+    setCreatingProject(true);
+    const toastId = toast.loading(
+      t("dashboard.creatingProject") || "Creating project...",
+      "Uploading and preparing your image."
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append("name", file.name.replace(/\.[^.]+$/, "") || "Untitled");
+      formData.append("image", file);
+
+      const res = await fetch("/api/v1/projects", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        const errMsg =
+          data.error ||
+          (data.errors ? Object.values(data.errors).flat().join(", ") : null) ||
+          "Upload failed";
+        throw new Error(errMsg);
+      }
+
+      toast.resolve(
+        toastId,
+        "success",
+        t("dashboard.projectCreated") || "Project created",
+        t("dashboard.openingEditor") || "Opening editor..."
+      );
+
+      router.push(`/editor/${data.project.id}`);
+    } catch (uploadErr) {
+      const msg = uploadErr instanceof Error ? uploadErr.message : "Upload failed";
+      toast.resolve(toastId, "error", t("dashboard.uploadFailed") || "Upload failed", msg);
+      setCreatingProject(false);
+      if (newProjectFileInputRef.current) newProjectFileInputRef.current.value = "";
+    }
+  }
+
   // --- Lasso tool state ---
   const [tool, setTool] = useState<ToolId>("none");
   const [drawing, setDrawing] = useState(false);
@@ -993,7 +1053,7 @@ export function Editor({
     <div className="h-dvh max-w-[100vw] grid grid-rows-[auto_1fr] bg-bg-0 overflow-hidden">
       {/* Top bar */}
       <div className="h-12 flex items-center gap-2 px-3 md:px-4 border-b border-line bg-bg-1 min-w-0">
-        <Link href="/" className="flex items-center gap-1 text-fg-1 text-[13px] hover:text-fg-0 shrink-0">
+        <Link href="/projects" className="flex items-center gap-1 text-fg-1 text-[13px] hover:text-fg-0 shrink-0">
           <Icon name="arrowLeft" size={14} />
           <span className="hidden sm:inline">{t("nav.projects")}</span>
         </Link>
@@ -1012,6 +1072,24 @@ export function Editor({
         <Badge tone="muted" className="hidden sm:inline-flex shrink-0">{t("editor.autosaved")}</Badge>
 
         <div className="ml-auto flex items-center gap-1.5 md:gap-2 shrink-0">
+          <Button
+            variant="default"
+            size="sm"
+            icon="plus"
+            onClick={() => newProjectFileInputRef.current?.click()}
+            disabled={creatingProject}
+          >
+            <span className="hidden sm:inline">
+              {creatingProject ? (t("dashboard.uploading") || "Uploading...") : (t("editor.newProject") || "New project")}
+            </span>
+          </Button>
+          <input
+            ref={newProjectFileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={handleNewProjectFile}
+          />
           <div className="flex items-center gap-1.5 h-[30px] px-[8px] md:px-[10px] bg-bg-2 border border-line-2 rounded-md">
             <CreditsRing used={credits.used} total={credits.total} size={16} />
             <span className="mono text-[11px] md:text-[12px]">

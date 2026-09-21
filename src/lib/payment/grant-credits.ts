@@ -24,40 +24,56 @@ export async function grantCreditsForPayment(
 ): Promise<boolean> {
   if (result.status !== "paid") return false;
 
+  const refs = Array.from(new Set([result.gatewayRef, result.sessionId].filter(Boolean))) as string[];
   const existing = await prisma.billingHistory.findFirst({
-    where: { gatewayRef: result.gatewayRef, status: "paid" },
+    where: {
+      gatewayRef: { in: refs },
+      status: "paid",
+    },
   });
-  if (existing) return false;
+  if (existing) {
+    console.log(`[grant-credits] Payment already processed for:`, refs);
+    return false;
+  }
 
   const planName = await resolvePlanName(result.planId);
 
-  // Step 1: add credits to user's balance and set the current plan. Storing
-  // planId makes the active plan deterministic — it no longer depends on
-  // racing billing_history.created_at timestamps (second-precision ties, and
-  // skew against timezone-shifted seed data made stale plans "win").
-  await prisma.user.update({
-    where: { id: result.userId },
-    data: {
-      creditsTotal: { increment: result.credits },
-      planId: result.planId,
-    },
+  // Execute credit grant, billing history, and billing session update atomically
+  await prisma.$transaction(async (tx) => {
+    // Step 1: add credits to user's balance and set the current plan
+    await tx.user.update({
+      where: { id: result.userId },
+      data: {
+        creditsTotal: { increment: result.credits },
+        planId: result.planId,
+      },
+    });
+
+    // Step 2: record billing history
+    await tx.billingHistory.create({
+      data: {
+        id: generateCuid(),
+        userId: result.userId,
+        planId: result.planId,
+        amount: result.amount,
+        currency: result.currency,
+        status: "paid",
+        description: `${planName} plan via ${gatewayLabel(gatewaySlug)}`,
+        creditsGranted: result.credits,
+        gatewayRef: result.gatewayRef || result.sessionId || null,
+      },
+    });
+
+    // Step 3: keep billing session status in sync
+    if (refs.length > 0) {
+      await tx.billingSession.updateMany({
+        where: { sessionId: { in: refs } },
+        data: { status: "paid" },
+      });
+    }
   });
 
-  // Step 2: record billing history — use raw SQL so creditsGranted is always stored
-  // regardless of whether the TypeScript types are up-to-date in this process.
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO billing_history
-      (id, user_id, plan_id, amount, currency, status, description, credits_granted, gateway_ref, created_at)
-     VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, NOW())`,
-    generateCuid(),
-    result.userId,
-    result.planId,
-    result.amount,
-    result.currency,
-    `${planName} plan via ${gatewayLabel(gatewaySlug)}`,
-    result.credits,
-    result.gatewayRef ?? null,
-  );
+  console.log(`[grant-credits] Successfully credited ${result.credits} credits to user ${result.userId}`);
 
   // Send billing confirmation email (fire-and-forget)
   try {
@@ -75,7 +91,7 @@ export async function grantCreditsForPayment(
           user_name: emailUser.name ?? emailUser.email.split("@")[0],
           user_email: emailUser.email,
           plan_name: planName,
-          amount: (result.amount / 100).toFixed(2),
+          amount: Number(result.amount).toFixed(2),
           currency: result.currency.toUpperCase(),
           credits: String(result.credits),
           date: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
@@ -94,25 +110,35 @@ export async function recordFailedPayment(
   result: PaymentResult,
   gatewaySlug: string
 ): Promise<void> {
+  const refs = Array.from(new Set([result.gatewayRef, result.sessionId].filter(Boolean))) as string[];
   const existing = await prisma.billingHistory.findFirst({
-    where: { gatewayRef: result.gatewayRef },
+    where: { gatewayRef: { in: refs } },
   });
   if (existing) return;
 
   const planName = await resolvePlanName(result.planId);
 
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO billing_history
-      (id, user_id, plan_id, amount, currency, status, description, gateway_ref, created_at)
-     VALUES (?, ?, ?, ?, ?, 'failed', ?, ?, NOW())`,
-    generateCuid(),
-    result.userId,
-    result.planId,
-    result.amount,
-    result.currency,
-    `${planName} plan via ${gatewayLabel(gatewaySlug)} — failed`,
-    result.gatewayRef ?? null,
-  );
+  await prisma.$transaction(async (tx) => {
+    await tx.billingHistory.create({
+      data: {
+        id: generateCuid(),
+        userId: result.userId,
+        planId: result.planId,
+        amount: result.amount,
+        currency: result.currency,
+        status: "failed",
+        description: `${planName} plan via ${gatewayLabel(gatewaySlug)} — failed`,
+        gatewayRef: result.gatewayRef || result.sessionId || null,
+      },
+    });
+
+    if (refs.length > 0) {
+      await tx.billingSession.updateMany({
+        where: { sessionId: { in: refs } },
+        data: { status: "failed" },
+      });
+    }
+  });
 }
 
 // Lightweight CUID-style ID without an extra dependency

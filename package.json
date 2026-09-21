@@ -20,6 +20,8 @@
     "seed:effects": "dotenv -e .env.development -- tsx prisma/seeds/run.ts effects",
     "seed:mail-templates": "dotenv -e .env.development -- tsx prisma/seeds/run.ts mail-templates",
     "seed:install": "dotenv -e .env.development -- tsx prisma/seeds/installation.seed.ts",
+    "reconcile:payments": "dotenv -e .env.development -- tsx scripts/reconcile-payments.ts",
+    "reconcile:payments:prod": "dotenv -e .env.production -- tsx scripts/reconcile-payments.ts",
     "postinstall": "prisma generate"
   },
   "prisma": {

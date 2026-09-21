@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ShellLayout } from "@/components/ShellLayout";
 import { Icon } from "@/components/Icon";
+import { NewProjectButton } from "@/components/NewProjectButton";
 
 export const dynamic = "force-dynamic";
 
@@ -71,13 +72,7 @@ export default async function ProjectsPage({
               </a>
             )}
           </form>
-          <Link
-            href="/"
-            className="h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-accent text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 transition-opacity"
-          >
-            <Icon name="plus" size={14} />
-            New project
-          </Link>
+          <NewProjectButton />
         </div>
 
         {/* Grid */}
@@ -93,13 +88,10 @@ export default async function ProjectsPage({
               {q ? "Try a different search term." : "Create your first project to start editing images with AI."}
             </div>
             {!q && (
-              <Link
-                href="/"
-                className="mt-2 h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-accent text-[var(--accent-fg)] text-[13px] font-medium"
-              >
-                <Icon name="plus" size={14} />
-                Create project
-              </Link>
+              <NewProjectButton
+                label="Create project"
+                className="mt-2 h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-accent text-[var(--accent-fg)] text-[13px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+              />
             )}
           </div>
         ) : (

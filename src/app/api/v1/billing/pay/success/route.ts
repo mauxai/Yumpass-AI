@@ -17,9 +17,19 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const session_id = searchParams.get("session_id");
-  const gw         = searchParams.get("gw");
+  let session_id = searchParams.get("session_id")?.trim() || "";
+  let gw         = searchParams.get("gw")?.trim() || "";
   const dataParam  = searchParams.get("data");
+
+  // Fallback for Razorpay redirects which append razorpay_payment_link_id & razorpay_payment_id
+  const razorpayLinkId = searchParams.get("razorpay_payment_link_id")?.trim() || searchParams.get("payment_link_id")?.trim();
+  const razorpayPaymentId = searchParams.get("razorpay_payment_id")?.trim();
+  if (!session_id && razorpayLinkId) {
+    session_id = razorpayLinkId;
+  }
+  if (!gw && (razorpayLinkId || razorpayPaymentId)) {
+    gw = "razorpay";
+  }
 
   // ── Second hit: data is already in the URL — WebView intercepts here, do nothing ──
   if (dataParam) {
@@ -27,20 +37,36 @@ export async function GET(req: Request) {
   }
 
   // ── First hit: process payment then redirect with data in URL ──
-  const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  const proto = req.headers.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
+  const detectedOrigin = host ? `${proto}://${host}` : undefined;
+  const configAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const origin = (
+    req.headers.get("origin") ||
+    detectedOrigin ||
+    configAppUrl ||
+    new URL(req.url).origin
+  ).replace(/\/$/, "");
 
   function redirectWithData(corePayload: Record<string, unknown>) {
     const base64 = Buffer.from(JSON.stringify(corePayload)).toString("base64");
-    const redirectUrl = `${origin}/api/v1/billing/pay/success?session_id=${session_id}&gw=${gw}&data=${encodeURIComponent(base64)}`;
+    const redirectUrl = `${origin}/api/v1/billing/pay/success?session_id=${encodeURIComponent(session_id)}&gw=${encodeURIComponent(gw)}&data=${encodeURIComponent(base64)}`;
     return NextResponse.redirect(redirectUrl, { status: 302 });
   }
 
   if (!session_id || !gw) {
+    console.warn(`[pay/success] Missing params: session_id="${session_id}", gw="${gw}"`);
     return redirectWithData({ payment_status: "failed", credit_added: 0, error: "Invalid payment link." });
   }
 
-  const billingSession = await prisma.billingSession.findUnique({ where: { sessionId: session_id } });
+  let billingSession = await prisma.billingSession.findUnique({ where: { sessionId: session_id } });
+  if (!billingSession && razorpayLinkId && razorpayLinkId !== session_id) {
+    billingSession = await prisma.billingSession.findUnique({ where: { sessionId: razorpayLinkId } });
+    if (billingSession) session_id = billingSession.sessionId;
+  }
+
   if (!billingSession) {
+    console.warn(`[pay/success] Billing session not found for id: "${session_id}"`);
     return redirectWithData({ payment_status: "failed", credit_added: 0, error: "Session not found." });
   }
 
@@ -83,8 +109,9 @@ export async function GET(req: Request) {
   let result;
   try {
     result = await impl.verifySession(credentials, session_id);
-  } catch {
-    return redirectWithData({ ...basePayload, credit_added: 0, error: "Could not verify payment." });
+  } catch (err) {
+    console.error(`[pay/success] Gateway verifySession failed for ${gw}/${session_id}:`, err);
+    return redirectWithData({ ...basePayload, credit_added: 0, error: err instanceof Error ? err.message : "Could not verify payment." });
   }
 
   if (!result) {

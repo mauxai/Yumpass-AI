@@ -26,6 +26,14 @@ export async function POST(
     const result = await impl.handleWebhook(credentials, rawBody, headers);
     if (!result) return NextResponse.json({ received: true });
 
+    const refs = Array.from(new Set([result.gatewayRef, result.sessionId].filter(Boolean))) as string[];
+    if (refs.length > 0) {
+      await prisma.billingSession.updateMany({
+        where: { sessionId: { in: refs } },
+        data:  { status: result.status },
+      });
+    }
+
     if (result.status === "paid") {
       await grantCreditsForPayment(result, slug);
     } else if (result.status === "failed") {

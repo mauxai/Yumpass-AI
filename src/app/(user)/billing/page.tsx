@@ -13,7 +13,17 @@ export const dynamic = "force-dynamic";
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: { success?: string; cancelled?: string; session_id?: string; gw?: string; hq?: string; hs?: string; hp?: string };
+  searchParams: {
+    success?: string;
+    cancelled?: string;
+    session_id?: string;
+    gw?: string;
+    razorpay_payment_link_id?: string;
+    razorpay_payment_id?: string;
+    hq?: string;
+    hs?: string;
+    hp?: string;
+  };
 }) {
   const session = await auth();
   const userId = (session?.user as { id?: string } | undefined)?.id;
@@ -28,9 +38,12 @@ export default async function BillingPage({
 
   // On success redirect from gateway: verify the session and grant credits
   let paymentSuccess = false;
-  if (searchParams.success === "1" && searchParams.session_id && searchParams.gw) {
-    const gatewaySlug = searchParams.gw;
-    const sessionId   = searchParams.session_id;
+  const rawSessionId = searchParams.session_id?.trim() || searchParams.razorpay_payment_link_id?.trim();
+  const rawGw = searchParams.gw?.trim() || (searchParams.razorpay_payment_link_id ? "razorpay" : undefined);
+
+  if ((searchParams.success === "1" || searchParams.razorpay_payment_link_id) && rawSessionId && rawGw) {
+    const gatewaySlug = rawGw;
+    const sessionId   = rawSessionId;
     const impl = getPaymentGateway(gatewaySlug);
     if (impl) {
       const dbGateway = await prisma.gateway.findFirst({

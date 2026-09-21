@@ -194,6 +194,7 @@ export async function POST(req: Request) {
   });
 
   revalidatePath("/");
+  revalidatePath("/projects");
   return NextResponse.json({
     project: {
       id:           project.id,
