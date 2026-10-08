@@ -21,6 +21,8 @@ export default async function BusinessPage() {
         initial={{
           freeCreditEnabled: s["business.free_credit_enabled"] === "true",
           freeCreditAmount:  parseInt(s["business.free_credit_amount"] ?? "0", 10) || 0,
+          dailyFreeCreditEnabled: s["business.daily_free_credit_enabled"] !== undefined ? s["business.daily_free_credit_enabled"] === "true" : true,
+          dailyFreeCreditAmount:  parseInt(s["business.daily_free_credit_amount"] ?? "10", 10) || 10,
         }}
       />
     </div>

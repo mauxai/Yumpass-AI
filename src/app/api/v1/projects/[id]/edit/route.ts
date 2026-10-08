@@ -8,6 +8,7 @@ import { saveImageFile, readImageAsBuffer } from "@/lib/file-store";
 import { toAbsoluteUrl } from "@/lib/utils/url";
 import { sendPushNotification, sendPushToTopic, panelTopic } from "@/lib/firebase-push";
 import { getSetting } from "@/lib/settings";
+import { getEffectiveUserCredits, deductUserCredits } from "@/lib/daily-credits";
 
 export const maxDuration = 120;
 
@@ -152,14 +153,14 @@ async function handleEdit(req: Request, projectId: string) {
     modelProvider = model.provider;
   }
 
+  const creditSummary = await getEffectiveUserCredits(userId);
   console.log("[edit POST] credits:", {
-    used: user.creditsUsed,
-    total: user.creditsTotal,
+    available: creditSummary.available,
     cost: creditCost,
-    enough: user.creditsUsed + creditCost <= user.creditsTotal,
+    enough: creditSummary.available >= creditCost,
   });
 
-  if (user.creditsUsed + creditCost > user.creditsTotal) {
+  if (creditSummary.available < creditCost) {
     return NextResponse.json({ error: "Not enough credits" }, { status: 402 });
   }
 
@@ -318,6 +319,14 @@ async function handleEdit(req: Request, projectId: string) {
     `projects/${userId}/edits`,
   );
 
+  await deductUserCredits({
+    userId,
+    cost: creditCost,
+    actionType: "image_edit",
+    modelUsed: parsed.data.aiModelId ?? "default",
+    jobId: project.id,
+  });
+
   const [edit] = await prisma.$transaction([
     prisma.edit.create({
       data: {
@@ -328,10 +337,6 @@ async function handleEdit(req: Request, projectId: string) {
         prompt:     storedPrompt,
         image:      imageUrl,
       },
-    }),
-    prisma.user.update({
-      where: { id: userId },
-      data: { creditsUsed: { increment: creditCost } },
     }),
     prisma.project.update({
       where: { id: project.id },

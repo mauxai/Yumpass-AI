@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getEffectiveUserCredits, deductUserCredits } from "@/lib/daily-credits";
 
 export interface QuotaCheckResult {
   allowed: boolean;
@@ -38,8 +39,6 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
       id: true,
       name: true,
       email: true,
-      creditsUsed: true,
-      creditsTotal: true,
       status: true,
     },
   });
@@ -52,12 +51,19 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
     return { allowed: false, error: "Account is suspended." };
   }
 
-  const remaining = Math.max(0, user.creditsTotal - user.creditsUsed);
+  const creditSummary = await getEffectiveUserCredits(userId);
 
-  if (remaining <= 0) {
+  if (creditSummary.available <= 0) {
     return {
       allowed: false,
-      user: { ...user, remainingCredits: 0 },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        creditsUsed: creditSummary.creditsUsed,
+        creditsTotal: creditSummary.creditsTotal,
+        remainingCredits: 0,
+      },
       error: "Credit quota exhausted. Please upgrade your plan or recharge credits to continue.",
     };
   }
@@ -65,8 +71,12 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
   return {
     allowed: true,
     user: {
-      ...user,
-      remainingCredits: remaining,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      creditsUsed: creditSummary.creditsUsed,
+      creditsTotal: creditSummary.creditsTotal,
+      remainingCredits: creditSummary.available,
     },
   };
 }
@@ -90,8 +100,19 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
     creditsDeduction = 1,
   } = params;
 
-  const [_, updatedUser] = await prisma.$transaction([
-    // 1. Update assistant message with tokens used, sources, and tool calls
+  // 1. Deduct credits via daily credits engine (handles daily/purchased split & usage log)
+  const { creditsRemaining } = await deductUserCredits({
+    userId,
+    cost: creditsDeduction,
+    actionType: "chat",
+    modelUsed,
+    conversationId,
+    executionMs,
+    ipAddress,
+  });
+
+  // 2. Update assistant message and conversation stats
+  await prisma.$transaction([
     prisma.message.update({
       where: { id: assistantMessageId },
       data: {
@@ -100,21 +121,6 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
         toolCalls: toolCalls ? (toolCalls as any) : undefined,
       },
     }),
-
-    // 2. Deduct user credits atomically
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        creditsUsed: { increment: creditsDeduction },
-        lastActiveAt: new Date(),
-      },
-      select: {
-        creditsUsed: true,
-        creditsTotal: true,
-      },
-    }),
-
-    // 3. Update conversation timestamp & total tokens
     prisma.conversation.update({
       where: { id: conversationId },
       data: {
@@ -122,24 +128,7 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
         updatedAt: new Date(),
       },
     }),
-
-    // 4. Create granular usage log
-    prisma.userUsageLog.create({
-      data: {
-        userId,
-        actionType: "chat",
-        modelUsed,
-        inputTokens: inputTokens || Math.round(tokensUsed * 0.4),
-        outputTokens: outputTokens || Math.round(tokensUsed * 0.6),
-        totalTokens: tokensUsed,
-        creditsDeducted: creditsDeduction,
-        executionMs,
-        ipAddress,
-        conversationId,
-      },
-    }),
   ]);
 
-  const creditsRemaining = Math.max(0, updatedUser.creditsTotal - updatedUser.creditsUsed);
   return { creditsRemaining };
 }

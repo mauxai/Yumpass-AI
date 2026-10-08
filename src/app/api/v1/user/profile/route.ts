@@ -5,6 +5,7 @@ import { requireUserId } from "@/lib/auth-helpers";
 import { unauthorized, handleApiError } from "@/lib/utils/error-handler";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { putFile } from "@/lib/storage";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 type ValidationErrors = Record<string, string[]>;
 
@@ -59,6 +60,8 @@ export async function GET(req: Request) {
 
     if (!user) return unauthorized();
 
+    const credits = await getEffectiveUserCredits(userId);
+
     let currentPlan = null;
     if (latestBilling?.planId) {
       const plan = await prisma.plan.findUnique({
@@ -79,9 +82,15 @@ export async function GET(req: Request) {
     return NextResponse.json({
       user: {
         ...user,
-        avatar:        buildAvatarUrl(user.avatar),
-        project_count: projectCount,
-        edit_count:    editCount,
+        creditsTotal:                credits.creditsTotal,
+        creditsUsed:                 credits.creditsUsed,
+        daily_credits_quota:         credits.dailyQuota,
+        daily_credits_remaining:     credits.dailyRemaining,
+        purchased_credits_remaining: credits.purchasedRemaining,
+        next_credits_reset_at:       credits.nextResetAt,
+        avatar:                      buildAvatarUrl(user.avatar),
+        project_count:               projectCount,
+        edit_count:                  editCount,
         currentPlan,
       },
     });

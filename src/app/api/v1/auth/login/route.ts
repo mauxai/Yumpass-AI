@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/jwt";
 import { buildAvatarUrl } from "@/lib/storage-url";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 const schema = z.object({
   email:    z.string().email("Invalid email address"),
@@ -68,13 +69,24 @@ export async function POST(req: Request) {
       kind:  "user",
     });
 
+    const credits = await getEffectiveUserCredits(user.id);
     const { passwordHash: _, ...safeUser } = user;
 
     return NextResponse.json({
       token,
       expiresIn: "7d",
       tokenType: "Bearer",
-      user: { ...safeUser, avatar: buildAvatarUrl(safeUser.avatar), kind: "user" },
+      user: {
+        ...safeUser,
+        creditsTotal: credits.creditsTotal,
+        creditsUsed: credits.creditsUsed,
+        daily_credits_quota: credits.dailyQuota,
+        daily_credits_remaining: credits.dailyRemaining,
+        purchased_credits_remaining: credits.purchasedRemaining,
+        next_credits_reset_at: credits.nextResetAt,
+        avatar: buildAvatarUrl(safeUser.avatar),
+        kind: "user",
+      },
     });
   }
 
