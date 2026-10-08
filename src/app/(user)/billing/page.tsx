@@ -7,6 +7,7 @@ import { getPaymentGateway } from "@/lib/payment/registry";
 import { grantCreditsForPayment, recordFailedPayment } from "@/lib/payment/grant-credits";
 import { buildStorageUrl } from "@/lib/storage-url";
 import { BillingContent } from "./BillingContent";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,7 @@ export default async function BillingPage({
   }
   const histWhereClause = histWhere.join(" AND ");
 
-  const [user, plans, currency, history, historyTotal, lastPaidRows, dbGateways] = await Promise.all([
+  const [user, plans, currency, history, historyTotal, lastPaidRows, dbGateways, creditSummary] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { creditsUsed: true, creditsTotal: true, planId: true },
@@ -120,6 +121,7 @@ export default async function BillingPage({
       where: { type: "payment", isActive: true },
       select: { id: true, name: true, credentials: true, config: true },
     }),
+    getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
   ]);
 
   if (!user) redirect("/login");
@@ -141,9 +143,10 @@ export default async function BillingPage({
 
   const activePlans = plans.filter((p) => (p as { isActive?: boolean }).isActive !== false);
 
-  const used      = user.creditsUsed;
-  const total     = user.creditsTotal;
-  const remaining = Math.max(0, total - used);
+  const effective = creditSummary as { creditsTotal: number; creditsUsed: number; available: number };
+  const used      = effective.creditsUsed;
+  const total     = effective.creditsTotal;
+  const remaining = effective.available;
   const pct       = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const totalHistoryCount = Number(historyTotal[0]?.total ?? 0);
   const hTotalPages = Math.max(1, Math.ceil(totalHistoryCount / HP_SIZE));

@@ -7,6 +7,7 @@ import { Editor } from "@/components/Editor";
 import { getModelLabel } from "@/lib/ai-providers";
 import { getSetting } from "@/lib/settings";
 import { getActiveLanguages } from "@/lib/get-active-languages";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function EditorPage({ params }: { params: { id: string } })
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) redirect("/login");
 
-  const [user, project, settings, activeModels, rawPrompts, rawEffects, languages, rawTemplates] = await Promise.all([
+  const [user, project, settings, activeModels, rawPrompts, rawEffects, languages, rawTemplates, creditSummary] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId } }),
     prisma.project.findFirst({
       where: { id: params.id, userId },
@@ -39,6 +40,7 @@ export default async function EditorPage({ params }: { params: { id: string } })
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       select: { id: true, title: true, imageUrl: true, prompt: true, category: { select: { name: true } } },
     }),
+    getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
   ]);
 
   let suggestedPrompts: string[] = [];
@@ -71,7 +73,7 @@ export default async function EditorPage({ params }: { params: { id: string } })
   return (
     <Editor
       userName={user.name ?? user.email.split("@")[0]}
-      initialCredits={{ used: user.creditsUsed, total: user.creditsTotal }}
+      initialCredits={{ used: (creditSummary as any).creditsUsed, total: (creditSummary as any).creditsTotal }}
       models={models}
       brand={{
         name: settings["brand.name"] ?? "6amStudio",

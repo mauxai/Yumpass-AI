@@ -45,7 +45,6 @@ export async function grantCreditsForPayment(
       where: { id: result.userId },
       data: {
         creditsTotal: { increment: result.credits },
-        purchasedCredits: { increment: result.credits },
         planId: result.planId,
       },
     });

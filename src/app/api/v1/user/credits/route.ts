@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUserId } from "@/lib/auth-helpers";
-import { prisma } from "@/lib/prisma";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -11,26 +11,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { creditsTotal: true, creditsUsed: true },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
-    const creditsRemaining = Math.max(0, user.creditsTotal - user.creditsUsed);
+    const creditSummary = await getEffectiveUserCredits(userId);
 
     return NextResponse.json({
-      creditsTotal: user.creditsTotal,
-      creditsUsed: user.creditsUsed,
-      creditsRemaining,
+      creditsTotal: creditSummary.creditsTotal,
+      creditsUsed: creditSummary.creditsUsed,
+      creditsRemaining: creditSummary.available,
+      dailyQuota: creditSummary.dailyQuota,
+      dailyRemaining: creditSummary.dailyRemaining,
+      purchasedRemaining: creditSummary.purchasedRemaining,
+      nextResetAt: creditSummary.nextResetAt,
     });
   } catch (error: any) {
     console.error("User credits endpoint error:", error);
     return NextResponse.json(
-      { error: error.message || "Internal server error" },
+      { error: error?.message || "Internal server error" },
       { status: 500 }
     );
   }

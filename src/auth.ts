@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
 import { getSettingsMap } from "@/lib/settings";
 import { sendTemplateMail } from "@/lib/mailer";
+import { getDailyCreditConfig } from "@/lib/daily-credits";
 
 const credsSchema = z.object({
   email: z.string().email(),
@@ -115,14 +116,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
           const googleAvatar =
             (profile as any)?.picture ?? user.image ?? null;
 
-          const settings = await getSettingsMap().catch(() => ({} as Record<string, string>));
-          const freeCreditEnabled = settings["business.free_credit_enabled"] === "true";
-          const freeCreditAmount = parseInt(
-            settings["business.free_credit_amount"] ?? "0",
-            10,
-          );
-          const creditsTotal =
-            freeCreditEnabled && freeCreditAmount > 0 ? freeCreditAmount : 10;
+          const { amount: dailyCredits } = await getDailyCreditConfig();
+          const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
 
           const existing = await prisma.user.findUnique({ where: { email } });
           if (!existing) {
@@ -134,6 +129,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
                 passwordHash: "",
                 avatar: googleAvatar,
                 creditsTotal,
+                creditsUsed: 0,
+                creditsResetAt: new Date(),
               },
             });
 

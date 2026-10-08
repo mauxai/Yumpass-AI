@@ -6,6 +6,7 @@ import { getActiveLanguages } from "@/lib/get-active-languages";
 import { getSettingsMap } from "@/lib/settings";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { ChatInterface } from "@/components/chat/ChatInterface";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function HomePage() {
   let languages: any[] = [];
   let settings: Record<string, string> = {};
   let models: any[] = [];
+  let creditSummary = { creditsTotal: 10, creditsUsed: 0, available: 10 };
 
   try {
     const results = await Promise.all([
@@ -54,6 +56,7 @@ export default async function HomePage() {
           orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
         })
         .catch(() => []),
+      getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
     ]);
 
     user = results[0];
@@ -61,6 +64,7 @@ export default async function HomePage() {
     languages = results[2] || [];
     settings = results[3] || {};
     models = results[4] || [];
+    creditSummary = results[5] as any;
   } catch (err) {
     console.error("[HomePage] Error loading user/chat data:", err);
   }
@@ -104,7 +108,7 @@ export default async function HomePage() {
       userName={user.name ?? user.email.split("@")[0]}
       userEmail={user.email}
       userAvatar={buildAvatarUrl(user.avatar)}
-      credits={{ used: user.creditsUsed ?? 0, total: user.creditsTotal ?? 10 }}
+      credits={{ used: creditSummary.creditsUsed, total: creditSummary.creditsTotal }}
       role="user"
       activeLanguages={languages}
       availableModels={models.map((m: any) => ({

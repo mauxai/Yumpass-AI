@@ -6,6 +6,7 @@ import { getActiveLanguages } from "@/lib/get-active-languages";
 import { getSettingsMap } from "@/lib/settings";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { ChatInterface } from "@/components/chat/ChatInterface";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
           orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
         })
         .catch(() => []),
+      getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
     ]);
 
     user = results[0];
@@ -88,6 +90,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
     languages = results[3] || [];
     settings = results[4] || {};
     models = results[5] || [];
+    var creditSummary = results[6] as any;
   } catch (err) {
     console.error("[ConversationPage] Error loading data:", err);
   }
@@ -142,7 +145,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
       userName={user.name ?? user.email.split("@")[0]}
       userEmail={user.email}
       userAvatar={buildAvatarUrl(user.avatar)}
-      credits={{ used: user.creditsUsed ?? 0, total: user.creditsTotal ?? 10 }}
+      credits={{ used: (creditSummary?.creditsUsed ?? 0), total: (creditSummary?.creditsTotal ?? 10) }}
       role="user"
       activeLanguages={languages}
       availableModels={models.map((m: any) => ({

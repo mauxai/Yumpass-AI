@@ -5,6 +5,7 @@ import { getSettingsMap } from "@/lib/settings";
 import { signToken } from "@/lib/jwt";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { sendTemplateMail } from "@/lib/mailer";
+import { getDailyCreditConfig } from "@/lib/daily-credits";
 
 const schema = z.object({
   provider: z.enum(["google", "facebook", "apple"]).default("google"),
@@ -79,10 +80,8 @@ export async function POST(req: Request) {
   }
 
   // ── New user — register ──────────────────────────────────────────────────
-  const settings = await getSettingsMap().catch(() => ({} as Record<string, string>));
-  const freeCreditEnabled = settings["business.free_credit_enabled"] === "true";
-  const freeCreditAmount  = parseInt(settings["business.free_credit_amount"] ?? "0", 10);
-  const creditsTotal      = freeCreditEnabled && freeCreditAmount > 0 ? freeCreditAmount : 10;
+  const { amount: dailyCredits } = await getDailyCreditConfig();
+  const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
 
   const userName = name ?? email.split("@")[0];
 
@@ -93,6 +92,8 @@ export async function POST(req: Request) {
       passwordHash: "",
       avatar:       image ?? null,
       creditsTotal,
+      creditsUsed:  0,
+      creditsResetAt: new Date(),
     },
     select: {
       id:           true,

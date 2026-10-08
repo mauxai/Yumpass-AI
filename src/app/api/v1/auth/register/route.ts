@@ -6,6 +6,7 @@ import { getSettingsMap } from "@/lib/settings";
 import { signToken } from "@/lib/jwt";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { sendTemplateMail } from "@/lib/mailer";
+import { getDailyCreditConfig } from "@/lib/daily-credits";
 
 const schema = z.object({
   name: z.string().min(1).max(80),
@@ -31,13 +32,18 @@ export async function POST(req: Request) {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const settings = await getSettingsMap();
-  const freeCreditEnabled = settings["business.free_credit_enabled"] === "true";
-  const freeCreditAmount = parseInt(settings["business.free_credit_amount"] ?? "0", 10);
-  const creditsTotal = freeCreditEnabled && freeCreditAmount > 0 ? freeCreditAmount : 10;
+  const { amount: dailyCredits } = await getDailyCreditConfig();
+  const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
 
   const user = await prisma.user.create({
-    data: { name, email, passwordHash, creditsTotal },
+    data: {
+      name,
+      email,
+      passwordHash,
+      creditsTotal,
+      creditsUsed: 0,
+      creditsResetAt: new Date(),
+    },
     select: {
       id:          true,
       email:       true,

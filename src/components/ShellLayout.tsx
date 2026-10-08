@@ -10,6 +10,7 @@ import { Sidebar } from "./Sidebar";
 import { UserTopBar } from "./UserTopBar";
 import { TranslatedPageHeader } from "./TranslatedPageHeader";
 import { NotificationBell } from "./NotificationBell";
+import { getEffectiveUserCredits } from "@/lib/daily-credits";
 
 /**
  * Server component that renders the sidebar + a content area.
@@ -35,7 +36,7 @@ export async function ShellLayout({
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) redirect("/login");
 
-  const [user, settings, languages, conversations] = await Promise.all([
+  const [user, settings, languages, conversations, creditSummary] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true, avatar: true, creditsUsed: true, creditsTotal: true },
@@ -58,6 +59,7 @@ export async function ShellLayout({
         },
       })
       .catch(() => []),
+    getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
   ]);
   if (!user) clearSessionAndRedirect("/login");
 
@@ -75,7 +77,7 @@ export async function ShellLayout({
           email: user.email,
           avatar: buildAvatarUrl(user.avatar),
         }}
-        credits={{ used: user.creditsUsed, total: user.creditsTotal }}
+        credits={{ used: creditSummary.creditsUsed, total: creditSummary.creditsTotal }}
         role="user"
         brand={brand}
         conversations={(conversations || []).map((c: any) => ({

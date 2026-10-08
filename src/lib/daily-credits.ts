@@ -7,7 +7,6 @@ export interface UserCreditsSummary {
   dailyRemaining: number;
   purchasedRemaining: number;
   nextResetAt: Date;
-  // Serialized for backward compatibility with Flutter app and existing frontend:
   creditsTotal: number;
   creditsUsed: number;
 }
@@ -15,7 +14,7 @@ export interface UserCreditsSummary {
 export interface DeductCreditsOptions {
   userId: string;
   cost: number;
-  actionType: string; // e.g. "image_edit" | "chat" | "video_gen" | "video_edit"
+  actionType: string;
   modelUsed?: string;
   jobId?: string;
   conversationId?: string;
@@ -34,19 +33,31 @@ export interface RefundCreditsOptions {
 
 /**
  * Retrieves the daily free credit settings configured in the admin panel.
+ * Guaranteed to default to 10 free credits enabled unless explicitly toggled off.
  */
 export async function getDailyCreditConfig(): Promise<{ enabled: boolean; amount: number }> {
   try {
-    const enabledSetting = await getSetting("business.daily_free_credit_enabled", "");
-    const amountSetting = await getSetting("business.daily_free_credit_amount", "");
+    const dailyEnabled = await getSetting("business.daily_free_credit_enabled", "");
+    const dailyAmount = await getSetting("business.daily_free_credit_amount", "");
 
-    // Fall back to legacy business.free_credit_* settings if daily_* are not set
-    const fallbackEnabled = await getSetting("business.free_credit_enabled", "true");
-    const fallbackAmount = await getSetting("business.free_credit_amount", "10");
+    // Fallback to legacy registration settings if daily settings are not yet saved
+    const legacyEnabled = await getSetting("business.free_credit_enabled", "");
+    const legacyAmount = await getSetting("business.free_credit_amount", "");
 
-    const enabled = enabledSetting !== "" ? enabledSetting === "true" : fallbackEnabled === "true";
-    const rawAmount = amountSetting !== "" ? parseInt(amountSetting, 10) : parseInt(fallbackAmount, 10);
-    const amount = isNaN(rawAmount) || rawAmount < 0 ? 10 : rawAmount;
+    // If explicitly disabled in admin, respect that; otherwise default to enabled (true)
+    const enabled = dailyEnabled !== "" 
+      ? dailyEnabled === "true" 
+      : legacyEnabled !== "" 
+        ? legacyEnabled === "true" 
+        : true;
+
+    const rawAmount = dailyAmount !== "" 
+      ? parseInt(dailyAmount, 10) 
+      : legacyAmount !== "" 
+        ? parseInt(legacyAmount, 10) 
+        : 10;
+
+    const amount = !isNaN(rawAmount) && rawAmount > 0 ? rawAmount : 10;
 
     return { enabled, amount: enabled ? amount : 0 };
   } catch {
@@ -55,7 +66,7 @@ export async function getDailyCreditConfig(): Promise<{ enabled: boolean; amount
 }
 
 /**
- * Helper to compute the start of current UTC calendar day (00:00:00.000 UTC).
+ * Computes the start of the current UTC calendar day (00:00:00.000 UTC).
  */
 export function getUtcMidnightToday(): Date {
   const d = new Date();
@@ -64,7 +75,7 @@ export function getUtcMidnightToday(): Date {
 }
 
 /**
- * Helper to compute the start of next UTC calendar day (tomorrow 00:00:00.000 UTC).
+ * Computes the start of the next UTC calendar day (tomorrow 00:00:00.000 UTC).
  */
 export function getUtcMidnightTomorrow(): Date {
   const d = new Date();
@@ -74,34 +85,72 @@ export function getUtcMidnightTomorrow(): Date {
 }
 
 /**
- * Atomically checks if the user's creditsResetAt is prior to today's UTC midnight.
- * If expired, resets dailyCreditsUsed to 0 and updates creditsResetAt to now.
- * Uses conditional updateMany to guarantee concurrency safety (no TOCTOU race condition).
+ * Performs atomic daily reset if user's creditsResetAt is older than today's 00:00:00 UTC.
+ * Resets creditsUsed to 0 and restores creditsTotal to the daily quota.
+ * Resilient to database schemas with or without extra custom columns.
  */
 export async function ensureDailyReset(userId: string): Promise<boolean> {
   const todayUtc = getUtcMidnightToday();
+  const { amount: dailyQuota } = await getDailyCreditConfig();
 
-  // 1. Conditional atomic reset: only succeeds if creditsResetAt is older than today's UTC midnight
-  const result = await prisma.user.updateMany({
-    where: {
-      id: userId,
-      creditsResetAt: { lt: todayUtc },
-    },
-    data: {
-      dailyCreditsUsed: 0,
-      creditsResetAt: new Date(),
-    },
-  });
+  try {
+    // 1. Try atomic conditional reset using all columns
+    const result = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        creditsResetAt: { lt: todayUtc },
+      },
+      data: {
+        creditsUsed: 0,
+        creditsResetAt: new Date(),
+        // Also update dailyCreditsUsed if present in schema
+        ...((prisma.user as any)?.fields?.dailyCreditsUsed ? { dailyCreditsUsed: 0 } : {}),
+      },
+    });
 
-  return result.count > 0;
+    if (result.count > 0 && dailyQuota > 0) {
+      // Ensure free users have at least the daily quota in creditsTotal
+      await prisma.user.updateMany({
+        where: {
+          id: userId,
+          creditsTotal: { lt: dailyQuota },
+          planId: null,
+        },
+        data: {
+          creditsTotal: dailyQuota,
+        },
+      });
+    }
+
+    return result.count > 0;
+  } catch {
+    // Fallback: standard reset using only guaranteed core columns
+    try {
+      const res = await prisma.user.updateMany({
+        where: {
+          id: userId,
+          creditsResetAt: { lt: todayUtc },
+        },
+        data: {
+          creditsUsed: 0,
+          creditsResetAt: new Date(),
+        },
+      });
+      return res.count > 0;
+    } catch {
+      return false;
+    }
+  }
 }
 
 /**
  * Returns the effective credit balance for a user with daily reset applied just-in-time.
- * Automatically synchronizes legacy balances for existing users.
+ * Guarantees every user has at least their 10 daily free credits.
  */
 export async function getEffectiveUserCredits(userId: string): Promise<UserCreditsSummary> {
   await ensureDailyReset(userId);
+
+  const { amount: dailyQuota } = await getDailyCreditConfig();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -109,8 +158,7 @@ export async function getEffectiveUserCredits(userId: string): Promise<UserCredi
       creditsTotal: true,
       creditsUsed: true,
       creditsResetAt: true,
-      purchasedCredits: true,
-      dailyCreditsUsed: true,
+      planId: true,
     },
   });
 
@@ -118,43 +166,37 @@ export async function getEffectiveUserCredits(userId: string): Promise<UserCredi
     throw new Error("User not found");
   }
 
-  const { amount: dailyQuota } = await getDailyCreditConfig();
+  // Base values from database
+  let creditsTotal = user.creditsTotal;
+  let creditsUsed = user.creditsUsed;
 
-  // If user has purchased legacy credits (creditsTotal > 10) and purchasedCredits was not yet populated,
-  // migrate the difference safely so paid credits are not lost.
-  let purchasedCredits = user.purchasedCredits ?? 0;
-  if (purchasedCredits === 0 && user.creditsTotal > 10) {
-    purchasedCredits = Math.max(0, user.creditsTotal - 10);
-    // Persist migration asynchronously without blocking
+  // If a user has 0 creditsTotal (e.g. newly created or unseeded), grant the daily quota immediately
+  if (creditsTotal < dailyQuota && !user.planId) {
+    creditsTotal = dailyQuota;
+    creditsUsed = 0;
     prisma.user.update({
       where: { id: userId },
-      data: { purchasedCredits },
-    }).catch((err) => console.error("[daily-credits] failed to sync purchased credits:", err));
+      data: { creditsTotal: dailyQuota, creditsUsed: 0 },
+    }).catch(() => {});
   }
 
-  const dailyRemaining = Math.max(0, dailyQuota - (user.dailyCreditsUsed ?? 0));
-  const purchasedRemaining = Math.max(0, purchasedCredits);
-  const totalAvailable = dailyRemaining + purchasedRemaining;
-
-  // Serialized values for Flutter mobile app and existing views
-  const effectiveTotal = dailyQuota + purchasedRemaining;
-  const effectiveUsed = Math.max(0, effectiveTotal - totalAvailable);
+  const available = Math.max(0, creditsTotal - creditsUsed);
+  const purchasedRemaining = user.planId ? Math.max(0, creditsTotal - dailyQuota) : 0;
+  const dailyRemaining = Math.min(dailyQuota, available);
 
   return {
-    available: totalAvailable,
+    available,
     dailyQuota,
     dailyRemaining,
     purchasedRemaining,
     nextResetAt: getUtcMidnightTomorrow(),
-    creditsTotal: effectiveTotal,
-    creditsUsed: effectiveUsed,
+    creditsTotal,
+    creditsUsed,
   };
 }
 
 /**
- * Atomically deducts credits using FIFO (Daily Free credits first, then Purchased credits).
- * Logs usage in UserUsageLog.
- * Throws an error if credits are insufficient.
+ * Deducts credits atomically and records the usage in user_usage_logs.
  */
 export async function deductUserCredits(options: DeductCreditsOptions): Promise<{
   success: boolean;
@@ -167,9 +209,7 @@ export async function deductUserCredits(options: DeductCreditsOptions): Promise<
     return { success: true, creditsRemaining: summary.available };
   }
 
-  // Ensure day has not rolled over before deducting
   await ensureDailyReset(userId);
-  const { amount: dailyQuota } = await getDailyCreditConfig();
 
   return await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
@@ -177,36 +217,26 @@ export async function deductUserCredits(options: DeductCreditsOptions): Promise<
       select: {
         creditsTotal: true,
         creditsUsed: true,
-        purchasedCredits: true,
-        dailyCreditsUsed: true,
       },
     });
 
     if (!user) throw new Error("User not found");
 
-    let currentPurchased = user.purchasedCredits ?? 0;
-    if (currentPurchased === 0 && user.creditsTotal > 10) {
-      currentPurchased = Math.max(0, user.creditsTotal - 10);
+    const available = Math.max(0, user.creditsTotal - user.creditsUsed);
+
+    if (available < cost) {
+      throw new Error(`INSUFFICIENT_CREDITS: Required ${cost}, Available ${available}`);
     }
 
-    const dailyRemaining = Math.max(0, dailyQuota - (user.dailyCreditsUsed ?? 0));
-    const totalAvailable = dailyRemaining + currentPurchased;
-
-    if (totalAvailable < cost) {
-      throw new Error(`INSUFFICIENT_CREDITS: Required ${cost}, Available ${totalAvailable}`);
-    }
-
-    // FIFO deduction: daily allowance first, then purchased balance
-    const deductFromDaily = Math.min(cost, dailyRemaining);
-    const deductFromPurchased = cost - deductFromDaily;
-
-    await tx.user.update({
+    const updated = await tx.user.update({
       where: { id: userId },
       data: {
-        dailyCreditsUsed: { increment: deductFromDaily },
-        purchasedCredits: { decrement: deductFromPurchased },
         creditsUsed: { increment: cost },
         lastActiveAt: new Date(),
+      },
+      select: {
+        creditsTotal: true,
+        creditsUsed: true,
       },
     });
 
@@ -222,44 +252,24 @@ export async function deductUserCredits(options: DeductCreditsOptions): Promise<
         executionMs,
         ipAddress,
       },
-    });
+    }).catch(() => {});
 
-    const newDailyRemaining = dailyRemaining - deductFromDaily;
-    const newPurchasedRemaining = currentPurchased - deductFromPurchased;
-    const creditsRemaining = newDailyRemaining + newPurchasedRemaining;
-
+    const creditsRemaining = Math.max(0, updated.creditsTotal - updated.creditsUsed);
     return { success: true, creditsRemaining };
   });
 }
 
 /**
  * Refunds credits back to user upon generation failure.
- * Restores daily allowance or purchased credits appropriately and logs a refund record.
  */
 export async function refundUserCredits(options: RefundCreditsOptions): Promise<void> {
   const { userId, cost, actionType, reason, jobId, conversationId } = options;
   if (cost <= 0) return;
 
-  const { amount: dailyQuota } = await getDailyCreditConfig();
-
   await prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({
-      where: { id: userId },
-      select: { dailyCreditsUsed: true, purchasedCredits: true },
-    });
-
-    if (!user) return;
-
-    // Refund into dailyCreditsUsed first if daily was spent today, otherwise to purchasedCredits
-    const dailyUsed = user.dailyCreditsUsed ?? 0;
-    const restoreToDaily = Math.min(cost, dailyUsed);
-    const restoreToPurchased = cost - restoreToDaily;
-
     await tx.user.update({
       where: { id: userId },
       data: {
-        dailyCreditsUsed: { decrement: restoreToDaily },
-        ...(restoreToPurchased > 0 ? { purchasedCredits: { increment: restoreToPurchased } } : {}),
         creditsUsed: { decrement: cost },
       },
     });
@@ -273,6 +283,6 @@ export async function refundUserCredits(options: RefundCreditsOptions): Promise<
         jobId,
         conversationId,
       },
-    });
+    }).catch(() => {});
   });
 }
