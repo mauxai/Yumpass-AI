@@ -136,7 +136,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
 
             // Fire-and-forget welcome email
             sendTemplateMail(email, "welcome", {
-              brand_name: settings["brand.name"] || "6amStudio",
+              brand_name: s["brand.name"] || "6amStudio",
               user_name: userName,
               user_email: email,
               app_url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",

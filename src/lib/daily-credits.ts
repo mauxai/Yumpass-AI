@@ -103,8 +103,6 @@ export async function ensureDailyReset(userId: string): Promise<boolean> {
       data: {
         creditsUsed: 0,
         creditsResetAt: new Date(),
-        // Also update dailyCreditsUsed if present in schema
-        ...((prisma.user as any)?.fields?.dailyCreditsUsed ? { dailyCreditsUsed: 0 } : {}),
       },
     });
 

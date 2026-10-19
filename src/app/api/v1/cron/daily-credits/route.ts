@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getUtcMidnightToday } from "@/lib/daily-credits";
+import { getUtcMidnightToday, getDailyCreditConfig } from "@/lib/daily-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,7 @@ export async function GET(req: Request) {
     }
 
     const todayUtc = getUtcMidnightToday();
+    const { amount: dailyQuota } = await getDailyCreditConfig();
 
     // Mass atomic reset for all users whose last reset was before today's 00:00:00 UTC
     const result = await prisma.user.updateMany({
@@ -36,10 +37,22 @@ export async function GET(req: Request) {
         creditsResetAt: { lt: todayUtc },
       },
       data: {
-        dailyCreditsUsed: 0,
+        creditsUsed: 0,
         creditsResetAt: new Date(),
       },
     });
+
+    if (dailyQuota > 0) {
+      await prisma.user.updateMany({
+        where: {
+          creditsTotal: { lt: dailyQuota },
+          planId: null,
+        },
+        data: {
+          creditsTotal: dailyQuota,
+        },
+      });
+    }
 
     console.log(`[cron/daily-credits] Daily reset executed. Reset count: ${result.count}`);
 

@@ -34,6 +34,7 @@ export async function POST(req: Request) {
 
   const { amount: dailyCredits } = await getDailyCreditConfig();
   const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
+  const settings = await getSettingsMap().catch(() => ({} as Record<string, string>));
 
   const user = await prisma.user.create({
     data: {

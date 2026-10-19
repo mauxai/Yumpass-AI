@@ -82,6 +82,7 @@ export async function POST(req: Request) {
   // ── New user — register ──────────────────────────────────────────────────
   const { amount: dailyCredits } = await getDailyCreditConfig();
   const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
+  const settings = await getSettingsMap().catch(() => ({} as Record<string, string>));
 
   const userName = name ?? email.split("@")[0];
 
