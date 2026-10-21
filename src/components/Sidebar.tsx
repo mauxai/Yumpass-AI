@@ -45,8 +45,9 @@ type NavGroup = {
 
 const USER_TOOL_ITEMS: NavItem[] = [
   { key: "home",         icon: "sparkles", labelKey: "nav.home",        label: "AI Chat",      href: "/" },
-  { key: "image-studio", icon: "image",    labelKey: "nav.imageStudio", label: "Image Studio", href: "/projects" },
-  { key: "video-studio", icon: "film",     labelKey: "nav.videoStudio", label: "Video Studio", href: "/studio/video" },
+  { key: "image-studio", icon: "sparkles", labelKey: "nav.imageStudio", label: "Image Studio", href: "/studio/image" },
+  { key: "projects",     icon: "image",    labelKey: "projects.title",  label: "Projects",     href: "/projects" },
+  { key: "video-studio", icon: "film",     labelKey: "nav.videoStudio", label: "Video Studio", href: "/projects/video" },
 ];
 
 const USER_WORKSPACE_ITEMS: NavItem[] = [
@@ -132,6 +133,15 @@ function isActive(pathname: string, item: NavItem): boolean {
   if (!item.href) return false;
   if (item.href === "/") return pathname === "/" || pathname.startsWith("/c/");
   if (item.key === "admin") return pathname === "/admin";
+  if (item.key === "projects") {
+    return (
+      (pathname === "/projects" || pathname.startsWith("/editor")) &&
+      !pathname.startsWith("/projects/video")
+    );
+  }
+  if (item.key === "video-studio") {
+    return pathname.startsWith("/projects/video") || pathname.startsWith("/studio/video");
+  }
   return pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
@@ -816,7 +826,10 @@ function UserMenu({
     return () => window.removeEventListener("mousedown", handle);
   }, []);
 
+  const isSettings = role !== "admin";
   const profileHref = role === "admin" ? "/admin/profile" : "/settings";
+  const label = isSettings ? t("nav.settings") : t("nav.profile");
+  const icon: IconName = isSettings ? "settings" : "user";
 
   return (
     <div ref={ref} className="relative">
@@ -833,8 +846,8 @@ function UserMenu({
             onClick={() => setOpen(false)}
             className="w-full flex items-center gap-2 px-[10px] py-[7px] text-[13px] text-fg-0 hover:bg-bg-3 rounded text-left"
           >
-            <Icon name="user" size={14} className="text-fg-2" />
-            {t("nav.profile")}
+            <Icon name={icon} size={14} className="text-fg-2" />
+            {label}
           </Link>
           <div className="my-1 border-t border-line" />
           <button

@@ -1,6 +1,6 @@
 import OpenAI, { toFile } from "openai";
 import sharp from "sharp";
-import type { ImageEditInput, ImageEditResult, ImageEditProvider } from "../types";
+import type { ImageEditInput, ImageEditResult, ImageEditProvider, ImageGenerateOptions } from "../types";
 
 export class OpenAIProvider implements ImageEditProvider {
   constructor(
@@ -58,6 +58,43 @@ export class OpenAIProvider implements ImageEditProvider {
       mimeType: "image/png",
       provider: "openai",
       modelId: this.modelId,
+    };
+  }
+
+  async generateImage(prompt: string, options?: ImageGenerateOptions): Promise<ImageEditResult> {
+    const client = new OpenAI({
+      apiKey: this.apiKey,
+      ...(this.organizationId ? { organization: this.organizationId } : {}),
+    });
+
+    let size: "1024x1024" | "1792x1024" | "1024x1792" = "1024x1024";
+    if (options?.aspectRatio === "16:9") {
+      size = "1792x1024";
+    } else if (options?.aspectRatio === "9:16") {
+      size = "1024x1792";
+    } else if (options?.size) {
+      size = options.size;
+    }
+
+    // Dynamic model configured in admin panel
+    const model = this.modelId || "dall-e-3";
+
+    const response = await client.images.generate({
+      model,
+      prompt,
+      n: 1,
+      size,
+      response_format: "b64_json",
+    });
+
+    const b64 = response.data?.[0]?.b64_json;
+    if (!b64) throw new Error("OpenAI did not return an image.");
+
+    return {
+      imageBase64: b64,
+      mimeType: "image/png",
+      provider: "openai",
+      modelId: model,
     };
   }
 }

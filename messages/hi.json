@@ -326,6 +326,7 @@
     "security": "सुरक्षा",
     "notifications": "सूचनाएं",
     "language": "भाषा",
+    "languageDesc": "इंटरफ़ेस के लिए अपनी पसंदीदा भाषा चुनें।",
     "timezone": "समय क्षेत्र",
     "currency": "मुद्रा",
     "dateFormat": "तारीख प्रारूप",

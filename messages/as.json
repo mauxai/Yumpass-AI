@@ -325,6 +325,7 @@
     "security": "নিৰাপত্তা",
     "notifications": "বিজ্ঞপ্তি",
     "language": "ভাষা",
+    "languageDesc": "ইণ্টাৰফেচৰ বাবে আপোনাৰ পছন্দৰ ভাষা বাছক।",
     "timezone": "সময় অঞ্চল",
     "currency": "মুদ্ৰা",
     "dateFormat": "তাৰিখেৰ ফৰম্যাট",

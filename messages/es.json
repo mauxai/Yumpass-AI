@@ -326,6 +326,7 @@
     "security": "Seguridad",
     "notifications": "Notificaciones",
     "language": "Idioma",
+    "languageDesc": "Selecciona tu idioma preferido para la interfaz.",
     "timezone": "Zona horaria",
     "currency": "Moneda",
     "dateFormat": "Formato de fecha",

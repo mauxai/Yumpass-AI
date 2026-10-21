@@ -325,6 +325,7 @@
     "security": "নিরাপত্তা",
     "notifications": "বিজ্ঞপ্তি",
     "language": "ভাষা",
+    "languageDesc": "ইন্টারফেসের জন্য আপনার পছন্দের ভাষা নির্বাচন করুন।",
     "timezone": "সময় অঞ্চল",
     "currency": "মুদ্রা",
     "dateFormat": "তারিখের ফরম্যাট",

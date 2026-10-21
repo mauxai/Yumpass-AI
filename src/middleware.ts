@@ -7,6 +7,9 @@ import { activationGate } from "@/features/install/activation-gate";
 const { auth } = NextAuth(authConfig);
 
 const PUBLIC_PATHS = [
+  "/",
+  "/landing",
+  "/apk",
   "/install",
   "/api/install",
   "/login",
@@ -37,7 +40,10 @@ export default auth(async (req) => {
   if (gateResponse) return gateResponse;
 
   const { pathname } = req.nextUrl;
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const isPublic =
+    pathname === "/" ||
+    pathname === "/landing" ||
+    PUBLIC_PATHS.some((p) => pathname === p || (p !== "/" && pathname.startsWith(p + "/")));
   const isLoggedIn = !!req.auth;
   const kind = (req.auth?.user as { kind?: string } | undefined)?.kind;
 
@@ -75,5 +81,5 @@ export default auth(async (req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|storage|images|.*\\.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|storage|images|apk|.*\\.png|.*\\.apk|.*\\.jpg|.*\\.svg).*)"],
 };

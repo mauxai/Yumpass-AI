@@ -1,12 +1,13 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Label } from "@/components/ui";
 import { updateProfile, updateEmail, updatePassword, updateAvatar, type ActionResult } from "./actions";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { FadeImage } from "@/components/FadeImage";
-import { Eye, EyeOff, CheckCircle2, AlertCircle, Camera, Trash2, User, Mail, Lock, CreditCard, Shield, Calendar } from "lucide-react";
+import { Eye, EyeOff, CheckCircle2, AlertCircle, Camera, Trash2, User, Mail, Lock, CreditCard, Shield, Calendar, Globe, Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import type { LangOption } from "@/components/LanguageSwitcher";
 
 type User = {
   id: string;
@@ -19,7 +20,7 @@ type User = {
   createdAt: Date;
 };
 
-export function ProfileForm({ user }: { user: User }) {
+export function ProfileForm({ user, languages = [] }: { user: User; languages?: LangOption[] }) {
   const { t } = useT();
   const router = useRouter();
   const [savedUrl, setSavedUrl] = useState(buildAvatarUrl(user.avatar));
@@ -122,6 +123,7 @@ export function ProfileForm({ user }: { user: User }) {
       {/* RIGHT: form sections */}
       <div className="space-y-4">
         <NameSection user={user} onSave={() => router.refresh()} />
+        <LanguageSection languages={languages} />
         <EmailSection user={user} />
         <PasswordSection />
       </div>
@@ -440,6 +442,107 @@ function PasswordSection() {
         )}
         <FormFooter msg={msg} dirty={dirty} pending={pending} label={t("settings.changePassword")} />
       </form>
+    </Card>
+  );
+}
+
+/* ─── Language ──────────────────────────────────────── */
+const FALLBACK_LANGUAGES: LangOption[] = [
+  { code: "en", name: "English", nativeName: "English", isDefault: true, direction: "ltr" },
+  { code: "es", name: "Spanish", nativeName: "Español", isDefault: false, direction: "ltr" },
+  { code: "ar", name: "Arabic", nativeName: "العربية", isDefault: false, direction: "rtl" },
+  { code: "hi", name: "Hindi", nativeName: "हिन्दी", isDefault: false, direction: "ltr" },
+  { code: "bn", name: "Bengali", nativeName: "বাংলা", isDefault: false, direction: "ltr" },
+  { code: "as", name: "Assamese", nativeName: "অসমীয়া", isDefault: false, direction: "ltr" },
+];
+
+function LanguageSection({ languages = [] }: { languages?: LangOption[] }) {
+  const { t, lang: currentLang, switching, switchLang } = useT();
+  const list = languages && languages.length > 0 ? languages : FALLBACK_LANGUAGES;
+  const defaultCode = list.find((l) => l.isDefault)?.code ?? list[0]?.code ?? "en";
+  const [activeCode, setActiveCode] = useState<string>(currentLang || defaultCode);
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("app-lang") : null;
+    const valid = saved && list.some((l) => l.code === saved);
+    const resolved = valid ? saved! : (currentLang || defaultCode);
+    if (resolved !== activeCode) setActiveCode(resolved);
+  }, [currentLang, defaultCode, list]);
+
+  function choose(langOption: LangOption) {
+    if (langOption.code === activeCode && !switching) return;
+    setActiveCode(langOption.code);
+    switchLang(langOption.code, langOption.direction);
+  }
+
+  return (
+    <Card
+      icon={<Globe size={13} />}
+      title={t("settings.language")}
+      description={t("settings.languageDesc") || "Select your preferred language for the interface."}
+    >
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {list.map((l) => {
+            const isSelected = l.code === activeCode;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                dir="ltr"
+                onClick={() => choose(l)}
+                disabled={switching}
+                className={`relative flex items-center justify-between p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  isSelected
+                    ? "bg-accent/10 border-accent ring-1 ring-accent/30 text-fg-0 shadow-sm"
+                    : "bg-bg-2 border-line-2 text-fg-1 hover:bg-bg-3 hover:border-line hover:text-fg-0"
+                } disabled:opacity-60 disabled:cursor-not-allowed`}
+              >
+                <div className="min-w-0 pr-3">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[13px] ${isSelected ? "font-semibold text-fg-0" : "font-medium"}`}>
+                      {l.nativeName}
+                    </span>
+                    {l.isDefault && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-bg-3 border border-line-2 text-fg-3 mono uppercase">
+                        default
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-fg-3 mt-0.5 truncate">
+                    {l.name} <span className="mono uppercase opacity-75">({l.code})</span>
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex items-center justify-center w-5 h-5">
+                  {isSelected ? (
+                    switching ? (
+                      <svg className="animate-spin text-accent" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                      </svg>
+                    ) : (
+                      <div className="w-5 h-5 rounded-full bg-accent flex items-center justify-center text-[var(--accent-fg)] shadow-xs">
+                        <Check size={11} strokeWidth={3} />
+                      </div>
+                    )
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border border-line-2 bg-bg-1" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {switching && (
+          <div className="flex items-center gap-2 text-[11px] text-accent pt-1 animate-pulse">
+            <svg className="animate-spin" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+            </svg>
+            <span>Applying language changes...</span>
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

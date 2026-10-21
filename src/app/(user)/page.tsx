@@ -7,14 +7,67 @@ import { getSettingsMap } from "@/lib/settings";
 import { buildAvatarUrl } from "@/lib/storage-url";
 import { ChatInterface } from "@/components/chat/ChatInterface";
 import { getEffectiveUserCredits } from "@/lib/daily-credits";
+import { getSystemCurrency } from "@/lib/currency";
+import { LandingPage } from "@/components/landing/LandingPage";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const session = await auth();
+  const session = await auth().catch(() => null);
   const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) redirect("/login");
 
+  // If user is not authenticated, render the public Landing Page
+  if (!userId) {
+    let settings: Record<string, string> = {};
+    let languages: any[] = [];
+    let plans: any[] = [];
+    let currency = "$";
+
+    try {
+      const results = await Promise.all([
+        getSettingsMap().catch(() => ({})),
+        getActiveLanguages().catch(() => []),
+        prisma.plan
+          ?.findMany({
+            where: { isActive: true },
+            orderBy: { credits: "asc" },
+          })
+          .catch(() => []),
+        getSystemCurrency().catch(() => ({ symbol: "$" })),
+      ]);
+
+      settings = results[0] || {};
+      languages = results[1] || [];
+      plans = (results[2] || []).map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        credits: p.credits,
+        price: Number(p.price),
+        recommended: p.recommended,
+      }));
+      currency = (results[3] as any)?.symbol || "$";
+    } catch (err) {
+      console.error("[HomePage] Error loading guest landing data:", err);
+    }
+
+    const brand = {
+      name: settings["brand.name"] || "Yumpass AI",
+      logo: settings["brand.logo"] || "",
+      slogan: settings["brand.slogan"] || "AI-powered Image, Video & Creative Studio",
+    };
+
+    return (
+      <LandingPage
+        brand={brand}
+        languages={languages}
+        plans={plans}
+        currency={currency}
+        sessionUser={null}
+      />
+    );
+  }
+
+  // Authenticated user: load workspace & chat interface
   let user = null;
   let conversations: any[] = [];
   let languages: any[] = [];
@@ -75,9 +128,9 @@ export default async function HomePage() {
   }
 
   const brand = {
-    name: settings["brand.name"] ?? "Assam AI",
+    name: settings["brand.name"] ?? "Yumpass AI",
     logo: settings["brand.logo"] ?? "",
-    slogan: settings["brand.slogan"] ?? "",
+    slogan: settings["brand.slogan"] ?? "AI-powered Image, Video & Creative Studio",
   };
 
   let customPrompts: any[] = [];

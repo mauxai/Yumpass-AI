@@ -5,6 +5,7 @@ import { clearSessionAndRedirect } from "@/lib/clear-session";
 import { ShellLayout } from "@/components/ShellLayout";
 import { ProfileForm } from "../ProfileForm";
 import { getEffectiveUserCredits } from "@/lib/daily-credits";
+import { getActiveLanguages } from "@/lib/get-active-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function ProfilePage() {
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) redirect("/login");
 
-  const [user, creditSummary] = await Promise.all([
+  const [user, creditSummary, languages] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -28,12 +29,16 @@ export default async function ProfilePage() {
       },
     }),
     getEffectiveUserCredits(userId).catch(() => ({ creditsTotal: 10, creditsUsed: 0, available: 10 })),
+    getActiveLanguages().catch(() => []),
   ]);
   if (!user) clearSessionAndRedirect("/login");
 
   return (
     <ShellLayout title="Profile" titleKey="settings.profile" subtitle="Manage your personal information and password." subtitleKey="settings.profileSubtitle">
-      <ProfileForm user={{ ...user, creditsUsed: (creditSummary as any).creditsUsed, creditsTotal: (creditSummary as any).creditsTotal }} />
+      <ProfileForm
+        user={{ ...user, creditsUsed: (creditSummary as any).creditsUsed, creditsTotal: (creditSummary as any).creditsTotal }}
+        languages={languages}
+      />
     </ShellLayout>
   );
 }

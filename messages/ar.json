@@ -325,6 +325,7 @@
     "security": "الأمان",
     "notifications": "الإشعارات",
     "language": "اللغة",
+    "languageDesc": "اختر لغتك المفضلة لواجهة التطبيق.",
     "timezone": "المنطقة الزمنية",
     "currency": "العملة",
     "dateFormat": "تنسيق التاريخ",

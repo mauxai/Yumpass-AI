@@ -17,6 +17,12 @@ export type ImageEditResult = {
   modelId: string;
 };
 
+export type ImageGenerateOptions = {
+  aspectRatio?: "1:1" | "16:9" | "9:16";
+  size?: "1024x1024" | "1792x1024" | "1024x1792";
+};
+
 export interface ImageEditProvider {
   editImage(input: ImageEditInput, prompt: string): Promise<ImageEditResult>;
+  generateImage?(prompt: string, options?: ImageGenerateOptions): Promise<ImageEditResult>;
 }
