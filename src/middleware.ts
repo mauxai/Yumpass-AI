@@ -16,6 +16,8 @@ const PUBLIC_PATHS = [
   "/verify-email",
   "/privacy-policy",
   "/privacy",
+  "/terms-of-service",
+  "/terms",
   "/admin/login",
   "/activation",        // internal license-inactive page — reachable without a redirect loop
   "/api/activation",    // license-status route the activation gate sub-fetches (no cookies)
