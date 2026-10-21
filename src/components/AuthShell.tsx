@@ -63,6 +63,7 @@ export async function AuthShell({ children }: { children: ReactNode }) {
           <span>&copy; {new Date().getFullYear()} {brand.name}</span>
           <div className="flex items-center gap-4">
             <a href="/privacy-policy" className="hover:text-fg-1 transition-colors">Privacy Policy</a>
+            <a href="/terms-of-service" className="hover:text-fg-1 transition-colors">Terms of Service</a>
             <div className="mono">
               <AuthTaglineClient />
             </div>

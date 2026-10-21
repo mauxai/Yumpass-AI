@@ -188,6 +188,7 @@ export default async function PrivacyPolicyPage() {
           <div className="flex items-center gap-6 text-fg-2">
             <Link href="/" className="hover:text-fg-0">Home</Link>
             <Link href="/privacy-policy" className="hover:text-fg-0 font-medium text-accent">Privacy Policy</Link>
+            <Link href="/terms-of-service" className="hover:text-fg-0">Terms of Service</Link>
           </div>
         </div>
       </footer>
