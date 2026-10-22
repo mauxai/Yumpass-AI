@@ -174,44 +174,86 @@ export default function ImageStudioPage() {
   function handleRemix(item: ImageGalleryItem) {
     setRemixPrompt(item.prompt);
     setActiveImage(item);
+    // Smooth scroll to the prompt console on mobile
+    if (typeof window !== "undefined") {
+      const el = document.getElementById("console");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }
   }
 
   return (
-    <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 space-y-8 max-w-[1600px] mx-auto select-none">
-      {/* Studio Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line-2">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-accent/20 to-purple-600/30 border border-accent/30 flex items-center justify-center text-accent shadow-sm">
-            <Icon name="sparkles" size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-fg-0">
-                AI Image Studio
-              </h1>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-accent/10 border border-accent/25 text-accent">
-                Pro
-              </span>
-            </div>
-            <p className="text-[12px] md:text-[13px] text-fg-2 mt-0.5">
-              High-resolution generative art workspace powered by multi-model diffusion
-            </p>
-          </div>
+    <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto select-none">
+      {/* Studio Navigation & Creative Suite Switcher Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-bg-1 border border-line-2 rounded-2xl p-2.5 sm:p-3 shadow-xs">
+        {/* Breadcrumb & Studio Mode Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+          <Link
+            href="/studio/image"
+            className="px-3.5 py-1.5 rounded-xl bg-accent text-[var(--accent-fg)] text-[12px] font-semibold flex items-center gap-2 shadow-xs shrink-0"
+          >
+            <Icon name="image" size={13} />
+            <span>Image Studio</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          </Link>
+
+          <Link
+            href="/projects"
+            className="px-3.5 py-1.5 rounded-xl text-fg-2 hover:text-fg-0 hover:bg-bg-2 text-[12px] font-medium flex items-center gap-2 transition-colors shrink-0"
+            title="Open Canvas Photo Editor"
+          >
+            <Icon name="brush" size={13} />
+            <span>Canvas Editor</span>
+          </Link>
+
+          <Link
+            href="/studio/video"
+            className="px-3.5 py-1.5 rounded-xl text-fg-2 hover:text-fg-0 hover:bg-bg-2 text-[12px] font-medium flex items-center gap-2 transition-colors shrink-0"
+            title="Open AI Video Generation Studio"
+          >
+            <Icon name="film" size={13} />
+            <span>Video Studio</span>
+          </Link>
+
+          <Link
+            href="/gallery"
+            className="px-3.5 py-1.5 rounded-xl text-fg-2 hover:text-fg-0 hover:bg-bg-2 text-[12px] font-medium flex items-center gap-2 transition-colors shrink-0"
+            title="Browse all creations across projects"
+          >
+            <Icon name="grid" size={13} />
+            <span>Creations Vault</span>
+          </Link>
         </div>
 
-        {/* Credit Balance & Top Up */}
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <div className="px-3.5 py-1.5 rounded-xl bg-bg-2 border border-line-2 flex items-center gap-2.5 text-[12px] shadow-xs">
-            <div className="w-2 h-2 rounded-full bg-accent" />
+        {/* Quick In-Page Anchors & Credit Summary */}
+        <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
+          <a
+            href="#console"
+            className="px-2.5 py-1 rounded-lg text-fg-3 hover:text-fg-0 hover:bg-bg-2 text-[11px] font-medium transition-colors hidden md:inline-flex items-center gap-1"
+          >
+            <Icon name="wand" size={12} />
+            <span>Console</span>
+          </a>
+
+          <a
+            href="#gallery"
+            className="px-2.5 py-1 rounded-lg text-fg-3 hover:text-fg-0 hover:bg-bg-2 text-[11px] font-medium transition-colors hidden md:inline-flex items-center gap-1"
+          >
+            <Icon name="history" size={12} />
+            <span>Creations</span>
+          </a>
+
+          <div className="h-4 w-px bg-line-2 hidden md:block" />
+
+          <div className="px-3 py-1 rounded-xl bg-bg-2 border border-line-2 flex items-center gap-2 text-[11px]">
             <span className="text-fg-3">Balance:</span>
-            <span className="font-semibold text-accent mono">{userCredits} credits</span>
+            <span className="font-semibold text-accent mono">{userCredits} cr</span>
           </div>
 
           <Link
             href="/billing"
-            className="h-9 px-4 inline-flex items-center gap-1.5 rounded-xl bg-accent text-[var(--accent-fg)] text-[12px] font-semibold hover:opacity-90 transition-opacity shadow-sm shadow-accent/20"
+            className="h-7 px-3 inline-flex items-center gap-1.5 rounded-lg bg-accent text-[var(--accent-fg)] hover:opacity-90 text-[11px] font-semibold transition-opacity shadow-xs"
           >
-            <Icon name="credit" size={14} />
+            <Icon name="credit" size={12} />
             <span>Top up</span>
           </Link>
         </div>
@@ -220,7 +262,7 @@ export default function ImageStudioPage() {
       {/* Main Pro Split-Pane Studio Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Studio Control Dock (Col 5) */}
-        <div className="lg:col-span-5 xl:col-span-5 space-y-6">
+        <div id="console" className="lg:col-span-5 xl:col-span-5 space-y-6 scroll-mt-6">
           <ImagePromptBar
             models={models}
             generating={generating}
@@ -360,7 +402,14 @@ export default function ImageStudioPage() {
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => setRemixPrompt(item.prompt)}
+                    onClick={() => handleRemix({
+                      id: `sample-${idx}`,
+                      name: item.category,
+                      imageUrl: "",
+                      prompt: item.prompt,
+                      modelLabel: "Inspiration",
+                      createdAt: new Date().toISOString(),
+                    })}
                     className="p-3 rounded-xl bg-bg-2 hover:bg-bg-3 border border-line-2 hover:border-accent/40 text-left transition-all group"
                   >
                     <div className="text-[10px] font-bold text-accent uppercase tracking-wider mb-1">
@@ -378,13 +427,15 @@ export default function ImageStudioPage() {
       </div>
 
       {/* Bottom Creations Hub */}
-      <ImageGallery
-        items={gallery}
-        activeItemId={activeImage?.id}
-        onSelect={(item) => setActiveImage(item)}
-        onInspect={(item) => setLightboxImage(item)}
-        onRemix={(item) => handleRemix(item)}
-      />
+      <div id="gallery" className="scroll-mt-6">
+        <ImageGallery
+          items={gallery}
+          activeItemId={activeImage?.id}
+          onSelect={(item) => setActiveImage(item)}
+          onInspect={(item) => setLightboxImage(item)}
+          onRemix={(item) => handleRemix(item)}
+        />
+      </div>
 
       {/* Fullscreen Interactive Lightbox Modal */}
       <ImageLightbox
