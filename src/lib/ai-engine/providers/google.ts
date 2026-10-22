@@ -78,6 +78,9 @@ export class GoogleProvider implements ImageEditProvider {
             modelId: this.modelId,
           };
         }
+      } else {
+        const errText = await res.text();
+        throw new Error(`Google Imagen API error (${res.status}): ${errText}`);
       }
     }
 

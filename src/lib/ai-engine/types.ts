@@ -19,7 +19,7 @@ export type ImageEditResult = {
 
 export type ImageGenerateOptions = {
   aspectRatio?: "1:1" | "16:9" | "9:16";
-  size?: "1024x1024" | "1792x1024" | "1024x1792";
+  size?: "1024x1024" | "1792x1024" | "1024x1792" | "1536x1024" | "1024x1536" | "auto";
 };
 
 export interface ImageEditProvider {

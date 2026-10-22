@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Sparkles, ArrowUpRight, ExternalLink } from "lucide-react";
 
 interface LandingFooterProps {
   brandName?: string;
@@ -12,6 +12,8 @@ export function LandingFooter({
   brandName = "Yumpass AI",
   brandLogo = "",
 }: LandingFooterProps) {
+  const cleanBrandName = brandName.replace(/studio/i, "").trim() || "Yumpass AI";
+
   return (
     <footer className="border-t border-line bg-bg-1 text-fg-2 pt-16 pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -22,23 +24,23 @@ export function LandingFooter({
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-accent via-accent/90 to-purple-500 flex items-center justify-center text-[var(--accent-fg)] font-black text-[18px] shadow-lg shadow-accent/25 ring-1 ring-white/20">
                 {brandLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={brandLogo} alt={brandName} className="w-full h-full object-cover" />
+                  <img src={brandLogo} alt={cleanBrandName} className="w-full h-full object-cover" />
                 ) : (
                   <Sparkles className="w-5 h-5 text-current fill-current/30" />
                 )}
               </div>
               <div>
                 <div className="font-extrabold text-[18px] tracking-tight text-fg-0">
-                  {brandName}
+                  {cleanBrandName}
                 </div>
                 <div className="text-[11px] font-semibold text-fg-3 uppercase tracking-wider">
-                  AI Creative Studio
+                  Multilingual AI &amp; Studio
                 </div>
               </div>
             </Link>
 
             <p className="text-[13px] text-fg-2 max-w-sm leading-relaxed">
-              The unified creative AI suite. Generate photorealistic imagery, animate cinematic videos, and collaborate with conversational vision agents in one seamless cloud workspace.
+              The unified multi-purpose AI suite. Chat naturally in Assamese (অসমীয়া) &amp; English, analyze complex files, generate photorealistic visuals, and animate cinematic videos.
             </p>
 
             {/* System Status Pill */}
@@ -48,12 +50,22 @@ export function LandingFooter({
             </div>
           </div>
 
-          {/* Column 1: Studio Tools */}
+          {/* Column 1: Multi-Purpose AI */}
           <div className="space-y-3">
             <h4 className="text-[13px] font-bold uppercase tracking-wider text-fg-0">
-              Studio Tools
+              AI Capabilities
             </h4>
             <ul className="space-y-2 text-[13px]">
+              <li>
+                <a href="#features" className="hover:text-fg-0 transition-colors">
+                  Multilingual AI Chat
+                </a>
+              </li>
+              <li>
+                <a href="#features" className="hover:text-fg-0 transition-colors">
+                  Assamese (অসমীয়া) Support
+                </a>
+              </li>
               <li>
                 <a href="#image-studio" className="hover:text-fg-0 transition-colors">
                   AI Image Studio
@@ -69,29 +81,24 @@ export function LandingFooter({
                   Generative Inpaint &amp; Fill
                 </a>
               </li>
-              <li>
-                <a href="#features" className="hover:text-fg-0 transition-colors">
-                  8K Pro Upscaler
-                </a>
-              </li>
-              <li>
-                <a href="#features" className="hover:text-fg-0 transition-colors">
-                  Background Remover
-                </a>
-              </li>
             </ul>
           </div>
 
-          {/* Column 2: Platform & Apps */}
+          {/* Column 2: Platform & Mobile */}
           <div className="space-y-3">
             <h4 className="text-[13px] font-bold uppercase tracking-wider text-fg-0">
-              Platform
+              Platform &amp; Apps
             </h4>
             <ul className="space-y-2 text-[13px]">
               <li>
-                <a href="/apk/yumpass-ai.apk" download className="hover:text-fg-0 transition-colors flex items-center gap-1 text-accent font-semibold">
-                  <span>Android App (APK)</span>
-                  <ArrowUpRight className="w-3 h-3" />
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.yumpass.ai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-fg-0 transition-colors flex items-center gap-1 text-emerald-400 font-semibold"
+                >
+                  <span>Google Play Store</span>
+                  <ExternalLink className="w-3 h-3" />
                 </a>
               </li>
               <li>
@@ -145,7 +152,7 @@ export function LandingFooter({
         {/* Bottom copyright row */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-fg-3">
           <div>
-            &copy; {new Date().getFullYear()} {brandName}. All rights reserved.
+            &copy; {new Date().getFullYear()} {cleanBrandName}. All rights reserved.
           </div>
           <div className="flex items-center gap-6">
             <Link href="/privacy-policy" className="hover:text-fg-1 transition-colors">

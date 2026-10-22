@@ -1,42 +1,65 @@
 "use client";
 
-import { Smartphone, Download, CheckCircle2, Bell, Zap, Cloud, Sparkles, ArrowRight } from "lucide-react";
+import { Smartphone, CheckCircle2, Bell, Zap, Cloud, Globe, ExternalLink, Download } from "lucide-react";
+
+function GooglePlayIcon({ className = "w-6 h-6" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3.609 1.814L13.792 12 3.61 22.186a1.986 1.986 0 01-.61-1.424V3.238c0-.55.228-1.047.609-1.424z"
+        fill="#00D2FF"
+      />
+      <path
+        d="M17.202 8.59l-3.41 3.41 3.41 3.41 3.86-2.206a1.455 1.455 0 000-2.408l-3.86-2.206z"
+        fill="#FFCE00"
+      />
+      <path
+        d="M3.609 1.814l10.183 10.186 3.41-3.41L4.858 1.18c-.426-.24-.925-.236-1.249.634z"
+        fill="#00F076"
+      />
+      <path
+        d="M13.792 12L3.609 22.186c.324.87.823.874 1.249.634l12.344-7.41-3.41-3.41z"
+        fill="#FF3A44"
+      />
+    </svg>
+  );
+}
 
 export function LandingAppSpotlight() {
   return (
-    <section className="py-24 bg-bg-1/60 border-t border-line relative overflow-hidden">
+    <section id="app" className="py-24 bg-bg-1/60 border-t border-line relative overflow-hidden">
       {/* Background radial glow */}
       <div className="absolute top-1/2 right-10 -translate-y-1/2 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left Text & Download Column */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          {/* Left Text & Google Play Actions Column */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[12px] font-semibold">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[12px] font-semibold">
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Android Mobile Native</span>
+              <span>Available Now on Google Play Store</span>
             </div>
 
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-fg-0 tracking-tight leading-[1.15]">
-              Creativity That Travels With You.{" "}
-              <span className="text-accent">Anytime, Anywhere.</span>
+              Your Multilingual AI Assistant,{" "}
+              <span className="text-accent">Anytime &amp; Anywhere.</span>
             </h2>
 
             <p className="text-fg-2 text-base sm:text-lg leading-relaxed">
-              Capture spontaneous moments, generate cinematic visual concepts during commutes, and manage your cloud studio directly from your Android device. The companion app connects seamlessly with your web account.
+              Install the official Yumpass AI app directly from the Google Play Store. Chat naturally in Assamese (অসমীয়া) and English, generate and edit visuals on the move, and enjoy instant synchronized projects with your web studio.
             </p>
 
             {/* Feature Checklist */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               {[
-                { icon: Cloud, text: "Seamless real-time cloud sync with web projects" },
-                { icon: Bell, text: "Push alerts when video rendering completes" },
-                { icon: Zap, text: "Optimized mobile diffusion inference pipeline" },
-                { icon: Sparkles, text: "Direct camera snap & generative restyling" },
+                { icon: Globe, text: "Assamese (অসমীয়া) & English mobile chat" },
+                { icon: Cloud, text: "Seamless cloud project sync with web" },
+                { icon: Bell, text: "Push notifications when renders finish" },
+                { icon: Zap, text: "Camera snap & generative image restyling" },
               ].map((item, idx) => {
                 const Icon = item.icon;
                 return (
-                  <div key={idx} className="flex items-start gap-2.5 text-[13px] text-fg-1">
+                  <div key={idx} className="flex items-start gap-2.5 text-[14px] text-fg-1">
                     <div className="w-6 h-6 rounded-md bg-accent/15 flex items-center justify-center text-accent shrink-0 mt-0.5">
                       <Icon className="w-3.5 h-3.5" />
                     </div>
@@ -46,20 +69,34 @@ export function LandingAppSpotlight() {
               })}
             </div>
 
-            {/* Direct Download Actions */}
+            {/* Google Play Store Badge Button */}
             <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
               <a
-                href="/apk/yumpass-ai.apk"
-                download="yumpass-ai.apk"
-                className="inline-flex items-center justify-center gap-2.5 bg-accent hover:brightness-110 text-[var(--accent-fg)] font-bold text-[14px] h-12 px-6 rounded-xl shadow-lg shadow-accent/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                href="https://play.google.com/store/apps/details?id=com.yumpass.ai"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-3 bg-bg-0 hover:bg-bg-2 border-2 border-line hover:border-fg-2 text-fg-0 font-bold h-14 px-7 rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
-                <Download className="w-4 h-4" />
-                <span>Download Universal APK (v1.0)</span>
+                <GooglePlayIcon className="w-7 h-7 shrink-0" />
+                <div className="flex flex-col text-left leading-none">
+                  <span className="text-[11px] text-fg-3 font-semibold uppercase tracking-wider">Get it on</span>
+                  <span className="text-[16px] font-extrabold text-fg-0 mt-0.5">Google Play</span>
+                </div>
+                <ExternalLink className="w-4 h-4 text-fg-3 ml-1" />
               </a>
 
-              <div className="text-[12px] text-fg-3 flex items-center gap-2 px-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Compatible with Android 8.0+ • ~29.5 MB</span>
+              <div className="flex flex-col gap-1 text-[12px] text-fg-3 px-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="font-medium text-fg-1">Package: com.yumpass.ai • 4.9★ Rated</span>
+                </div>
+                <div className="text-fg-3">
+                  Direct install fallback:{" "}
+                  <a href="/apk/yumpass-ai.apk" download className="text-accent hover:underline inline-flex items-center gap-1 font-medium">
+                    <span>Download APK build</span>
+                    <Download className="w-3 h-3" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -77,22 +114,30 @@ export function LandingAppSpotlight() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/Screenshot_2026-07-28-20-45-38-19_fd2508d8a9f6345befc86c1b3e0a4bee.jpg"
-                    alt="Yumpass Android Mobile App Interface"
+                    alt="Yumpass Android Mobile App on Google Play"
                     className="w-full h-full object-cover object-top"
                   />
                 </div>
               </div>
 
-              {/* Floating secondary badge */}
-              <div className="absolute -bottom-4 -left-6 bg-bg-1/95 border border-line backdrop-blur-md rounded-xl p-3 shadow-xl flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-[14px]">
-                  APK
+              {/* Floating Google Play badge overlay */}
+              <a
+                href="https://play.google.com/store/apps/details?id=com.yumpass.ai"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="absolute -bottom-4 -left-6 bg-bg-1/95 border border-line backdrop-blur-md rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5 hover:border-accent transition-all group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-bg-0 border border-line flex items-center justify-center shrink-0">
+                  <GooglePlayIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-[12px] font-bold text-fg-0">Direct Installation</div>
-                  <div className="text-[10px] text-fg-3">No Play Store delays</div>
+                  <div className="text-[12px] font-bold text-fg-0 group-hover:text-accent transition-colors flex items-center gap-1">
+                    <span>Google Play Verified</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </div>
+                  <div className="text-[10px] text-fg-3">Safe &amp; Instant Android Updates</div>
                 </div>
-              </div>
+              </a>
             </div>
           </div>
         </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Sparkles, Wand2, Video, Image as ImageIcon, Sliders, Play, RefreshCw, ArrowRight, Check, Eye } from "lucide-react";
+import { Sparkles, Wand2, Video, Image as ImageIcon, Sliders, RefreshCw, ArrowRight, Eye, MessageSquare } from "lucide-react";
 
 interface PromptPreset {
   id: string;
@@ -17,6 +17,16 @@ interface PromptPreset {
 }
 
 const PRESETS: PromptPreset[] = [
+  {
+    id: "assamese-bihu",
+    category: "image",
+    title: "অসমীয়া Heritage Art",
+    prompt: "An elegant Assamese dancer in traditional golden Muga silk mekhela sador beside Brahmaputra riverbanks and lush Kaziranga tea gardens at dawn, volumetric warm sunlight, 8K ultra-detailed",
+    model: "Gemini 3 Pro / Flux",
+    aspect: "16:9",
+    previewUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80",
+    stats: { steps: 32, time: "2.6s", res: "3840 × 2160" },
+  },
   {
     id: "cyberpunk",
     category: "image",
@@ -115,7 +125,7 @@ export function LandingPlayground() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-line bg-bg-1 text-fg-2 text-[12px] font-semibold mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-line bg-bg-1 text-fg-2 text-[12px] font-semibold mb-4 shadow-sm">
             <Wand2 className="w-3.5 h-3.5 text-accent" />
             <span>Interactive Studio Sandbox</span>
           </div>
@@ -123,20 +133,20 @@ export function LandingPlayground() {
             Experience the AI Canvas in Real-Time
           </h2>
           <p className="text-fg-2 text-base sm:text-lg">
-            Choose a creative direction below, tweak the natural language instructions, and inspect high-fidelity generation in action.
+            Choose a creative direction below, inspect regional language prompt processing, and test high-fidelity generation in action.
           </p>
         </div>
 
         {/* Playground Container Card */}
-        <div className="bg-bg-1 border border-line-2 rounded-2xl shadow-xl overflow-hidden backdrop-blur-sm">
+        <div className="bg-bg-1 border border-line-2 rounded-3xl shadow-xl overflow-hidden backdrop-blur-sm">
           {/* Top Control Bar */}
-          <div className="border-b border-line px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-bg-2/50">
+          <div className="border-b border-line px-5 py-4 flex flex-wrap items-center justify-between gap-4 bg-bg-2/50">
             {/* Filter Tabs */}
             <div className="flex items-center gap-1.5 p-1 bg-bg-0 border border-line rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab("all")}
-                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === "all" ? "bg-accent text-[var(--accent-fg)]" : "text-fg-2 hover:text-fg-0"
                 }`}
               >
@@ -145,7 +155,7 @@ export function LandingPlayground() {
               <button
                 type="button"
                 onClick={() => setActiveTab("image")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === "image" ? "bg-accent text-[var(--accent-fg)]" : "text-fg-2 hover:text-fg-0"
                 }`}
               >
@@ -155,7 +165,7 @@ export function LandingPlayground() {
               <button
                 type="button"
                 onClick={() => setActiveTab("video")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === "video" ? "bg-accent text-[var(--accent-fg)]" : "text-fg-2 hover:text-fg-0"
                 }`}
               >
@@ -165,7 +175,7 @@ export function LandingPlayground() {
               <button
                 type="button"
                 onClick={() => setActiveTab("edit")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === "edit" ? "bg-accent text-[var(--accent-fg)]" : "text-fg-2 hover:text-fg-0"
                 }`}
               >
@@ -175,9 +185,9 @@ export function LandingPlayground() {
             </div>
 
             {/* Model & Aspect Ratio Pills */}
-            <div className="flex items-center gap-2 text-[12px]">
+            <div className="flex items-center gap-2.5 text-[12px]">
               <span className="hidden sm:inline text-fg-3 font-medium">Model:</span>
-              <span className="px-2.5 py-1 rounded-md bg-bg-3 border border-line text-fg-1 font-mono text-[11px]">
+              <span className="px-2.5 py-1 rounded-md bg-bg-3 border border-line text-fg-1 font-mono text-[11px] whitespace-nowrap">
                 {selectedPreset.model}
               </span>
               <div className="flex items-center gap-1 bg-bg-0 border border-line p-0.5 rounded-lg">
@@ -186,7 +196,7 @@ export function LandingPlayground() {
                     key={r}
                     type="button"
                     onClick={() => setAspect(r)}
-                    className={`px-2 py-1 rounded text-[11px] font-mono transition-colors ${
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
                       aspect === r ? "bg-accent text-[var(--accent-fg)] font-bold" : "text-fg-3 hover:text-fg-1"
                     }`}
                   >
@@ -198,14 +208,14 @@ export function LandingPlayground() {
           </div>
 
           {/* Preset Prompts Selector Strip */}
-          <div className="px-5 py-3 border-b border-line bg-bg-0/60 overflow-x-auto scrollbar-none flex items-center gap-2">
+          <div className="px-5 py-3.5 border-b border-line bg-bg-0/60 overflow-x-auto scrollbar-none flex items-center gap-2">
             <span className="text-[12px] text-fg-3 font-medium whitespace-nowrap mr-1">Presets:</span>
             {filteredPresets.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => selectPreset(p)}
-                className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-[12px] font-medium transition-all cursor-pointer ${
+                className={`whitespace-nowrap px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-all cursor-pointer ${
                   selectedPreset.id === p.id
                     ? "bg-accent/15 border border-accent/40 text-accent font-semibold shadow-sm"
                     : "bg-bg-1 border border-line text-fg-2 hover:text-fg-0 hover:bg-bg-2"
@@ -217,9 +227,9 @@ export function LandingPlayground() {
           </div>
 
           {/* Main Playground Workspace (Prompt Bar + Canvas) */}
-          <div className="p-5 lg:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Left Prompt & Control Column */}
-            <div className="lg:col-span-5 flex flex-col justify-between space-y-5">
+            <div className="lg:col-span-5 flex flex-col justify-between space-y-6">
               <div className="space-y-3">
                 <label className="text-[12px] font-semibold text-fg-1 flex items-center justify-between">
                   <span>Prompt Instruction</span>
@@ -230,7 +240,7 @@ export function LandingPlayground() {
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
                     rows={4}
-                    className="w-full rounded-xl bg-bg-0 border border-line p-3.5 text-fg-0 text-[13px] leading-relaxed focus:border-accent focus:ring-1 focus:ring-accent outline-none resize-none transition-all"
+                    className="w-full rounded-2xl bg-bg-0 border border-line p-4 text-fg-0 text-[13px] leading-relaxed focus:border-accent focus:ring-1 focus:ring-accent outline-none resize-none transition-all shadow-inner"
                     placeholder="Describe what you want to generate in full cinematic detail..."
                   />
                   <div className="absolute right-3 bottom-3 flex items-center gap-2">
@@ -238,7 +248,7 @@ export function LandingPlayground() {
                       type="button"
                       onClick={() => setCustomPrompt(selectedPreset.prompt)}
                       title="Reset prompt"
-                      className="p-1.5 rounded-md hover:bg-bg-2 text-fg-3 hover:text-fg-1 transition-colors"
+                      className="p-1.5 rounded-md hover:bg-bg-2 text-fg-3 hover:text-fg-1 transition-colors cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -247,37 +257,37 @@ export function LandingPlayground() {
               </div>
 
               {/* Meta Parameters Panel */}
-              <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-bg-0 border border-line text-center">
+              <div className="grid grid-cols-3 gap-2 p-3.5 rounded-xl bg-bg-0 border border-line text-center">
                 <div>
-                  <div className="text-[10px] text-fg-3 uppercase tracking-wider">Inference</div>
+                  <div className="text-[10px] text-fg-3 uppercase tracking-wider font-semibold">Inference</div>
                   <div className="text-[13px] font-bold text-fg-0 mt-0.5">{selectedPreset.stats.time}</div>
                 </div>
                 <div className="border-x border-line">
-                  <div className="text-[10px] text-fg-3 uppercase tracking-wider">Diffusion Steps</div>
+                  <div className="text-[10px] text-fg-3 uppercase tracking-wider font-semibold">Steps</div>
                   <div className="text-[13px] font-bold text-fg-0 mt-0.5">{selectedPreset.stats.steps}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-fg-3 uppercase tracking-wider">Resolution</div>
+                  <div className="text-[10px] text-fg-3 uppercase tracking-wider font-semibold">Resolution</div>
                   <div className="text-[13px] font-bold text-fg-0 mt-0.5 truncate">{selectedPreset.stats.res}</div>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <button
                   type="button"
                   onClick={handleSimulateGenerate}
                   disabled={isGenerating}
-                  className="w-full inline-flex items-center justify-center gap-2 bg-accent hover:brightness-110 text-[var(--accent-fg)] font-bold text-[14px] h-12 rounded-xl shadow-md shadow-accent/25 transition-all cursor-pointer disabled:opacity-75"
+                  className="w-full inline-flex items-center justify-center gap-2 bg-accent hover:brightness-110 text-[var(--accent-fg)] font-bold text-[14px] h-13 rounded-xl shadow-md shadow-accent/25 transition-all cursor-pointer disabled:opacity-75 whitespace-nowrap"
                 >
                   {isGenerating ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
                       <span>Generating Latents ({progress}%)...</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4 fill-current/30" />
+                      <Sparkles className="w-4 h-4 fill-current/30 shrink-0" />
                       <span>Generate Sample</span>
                     </>
                   )}
@@ -295,7 +305,7 @@ export function LandingPlayground() {
 
             {/* Right Canvas Output Preview */}
             <div className="lg:col-span-7">
-              <div className="relative rounded-xl overflow-hidden border border-line bg-bg-0 aspect-video flex items-center justify-center group shadow-inner">
+              <div className="relative rounded-2xl overflow-hidden border border-line bg-bg-0 aspect-video flex items-center justify-center group shadow-inner">
                 {/* Simulated Generation Overlay */}
                 {isGenerating && (
                   <div className="absolute inset-0 z-20 bg-bg-0/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
@@ -324,7 +334,7 @@ export function LandingPlayground() {
                 />
 
                 {/* Floating Aspect Pill Badge */}
-                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-bg-0/80 backdrop-blur-md border border-line text-[11px] font-mono text-fg-1">
+                <div className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-bg-0/80 backdrop-blur-md border border-line text-[11px] font-mono text-fg-1">
                   {aspect} • {selectedPreset.category.toUpperCase()}
                 </div>
 
@@ -333,18 +343,18 @@ export function LandingPlayground() {
                   <button
                     type="button"
                     onClick={() => setShowBefore((v) => !v)}
-                    className="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-bg-0/90 backdrop-blur-md border border-line text-[12px] font-semibold text-fg-1 hover:text-accent transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                    className="absolute bottom-3.5 left-3.5 px-3 py-1.5 rounded-lg bg-bg-0/90 backdrop-blur-md border border-line text-[12px] font-semibold text-fg-1 hover:text-accent transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>{showBefore ? "Showing: Before" : "Compare: Before/After"}</span>
                   </button>
                 )}
 
-                {/* Fullscreen / Open in Studio Pill */}
-                <div className="absolute bottom-3 right-3 opacity-90 group-hover:opacity-100 transition-opacity">
+                {/* Open in Studio Pill */}
+                <div className="absolute bottom-3.5 right-3.5 opacity-90 group-hover:opacity-100 transition-opacity">
                   <Link
                     href="/register"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-0/90 backdrop-blur-md border border-line hover:border-accent text-[12px] font-semibold text-fg-1 hover:text-accent transition-colors shadow-md"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-bg-0/90 backdrop-blur-md border border-line hover:border-accent text-[12px] font-semibold text-fg-1 hover:text-accent transition-colors shadow-md"
                   >
                     <span>Remix in Studio</span>
                     <ArrowRight className="w-3 h-3" />

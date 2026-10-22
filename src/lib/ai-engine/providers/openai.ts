@@ -42,15 +42,30 @@ export class OpenAIProvider implements ImageEditProvider {
         ]
       : imageFile;
 
-    const response = await client.images.edit({
+    const isDallE = this.modelId.toLowerCase().startsWith("dall-e");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const editParams: any = {
       model: this.modelId,
       image: imageInput as Parameters<typeof client.images.edit>[0]["image"],
       prompt,
       n: 1,
-      quality: "high",
-    });
+    };
 
-    const b64 = response.data?.[0]?.b64_json;
+    if (!isDallE) {
+      editParams.quality = "high";
+    } else {
+      editParams.response_format = "b64_json";
+    }
+
+    const response = await client.images.edit(editParams);
+
+    let b64 = response.data?.[0]?.b64_json;
+    if (!b64 && response.data?.[0]?.url) {
+      const imgRes = await fetch(response.data[0].url);
+      const arrBuf = await imgRes.arrayBuffer();
+      b64 = Buffer.from(arrBuf).toString("base64");
+    }
+
     if (!b64) throw new Error("OpenAI did not return an image.");
 
     return {
@@ -67,27 +82,63 @@ export class OpenAIProvider implements ImageEditProvider {
       ...(this.organizationId ? { organization: this.organizationId } : {}),
     });
 
-    let size: "1024x1024" | "1792x1024" | "1024x1792" = "1024x1024";
-    if (options?.aspectRatio === "16:9") {
-      size = "1792x1024";
-    } else if (options?.aspectRatio === "9:16") {
-      size = "1024x1792";
-    } else if (options?.size) {
-      size = options.size;
-    }
-
     // Dynamic model configured in admin panel
     const model = this.modelId || "dall-e-3";
+    const isDallE = model.toLowerCase().startsWith("dall-e");
+    const isDallE2 = model.toLowerCase().startsWith("dall-e-2");
 
-    const response = await client.images.generate({
+    let size: any = "1024x1024";
+    if (isDallE) {
+      if (isDallE2) {
+        // dall-e-2 only supports square images
+        size = "1024x1024";
+      } else {
+        // dall-e-3 supports 1024x1024, 1792x1024 (16:9), 1024x1792 (9:16)
+        if (options?.aspectRatio === "16:9") {
+          size = "1792x1024";
+        } else if (options?.aspectRatio === "9:16") {
+          size = "1024x1792";
+        } else if (options?.size) {
+          size = options.size;
+        }
+      }
+    } else {
+      // GPT image models (gpt-image-1, gpt-image-2, etc.)
+      // Support 1024x1024, 1536x1024 (landscape), 1024x1536 (portrait), or auto
+      if (options?.aspectRatio === "16:9") {
+        size = "1536x1024";
+      } else if (options?.aspectRatio === "9:16") {
+        size = "1024x1536";
+      } else if (options?.size) {
+        size = options.size;
+      }
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const params: any = {
       model,
       prompt,
       n: 1,
       size,
-      response_format: "b64_json",
-    });
+    };
 
-    const b64 = response.data?.[0]?.b64_json;
+    if (isDallE) {
+      params.response_format = "b64_json";
+    } else {
+      // GPT image models return b64_json by default.
+      // Passing response_format throws 400 Unknown parameter: 'response_format'.
+      params.output_format = "png";
+    }
+
+    const response = await client.images.generate(params);
+
+    let b64 = response.data?.[0]?.b64_json;
+    if (!b64 && response.data?.[0]?.url) {
+      const imgRes = await fetch(response.data[0].url);
+      const arrBuf = await imgRes.arrayBuffer();
+      b64 = Buffer.from(arrBuf).toString("base64");
+    }
+
     if (!b64) throw new Error("OpenAI did not return an image.");
 
     return {
