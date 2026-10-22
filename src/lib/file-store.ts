@@ -77,6 +77,15 @@ export async function readImageAsBuffer(
     return { buffer: Buffer.from(match[2], "base64"), mimeType: match[1] };
   }
 
+  // Handle external HTTP/HTTPS URLs (e.g. S3 public URLs, CDN, external images)
+  if (urlOrDataUrl.startsWith("http://") || urlOrDataUrl.startsWith("https://")) {
+    const res = await fetch(urlOrDataUrl);
+    if (!res.ok) throw new Error(`Failed to fetch image from URL: ${res.statusText}`);
+    const arrayBuffer = await res.arrayBuffer();
+    const mimeType = res.headers.get("content-type") ?? "image/png";
+    return { buffer: Buffer.from(arrayBuffer), mimeType };
+  }
+
   const cfg = await getStorageConfig();
 
   if (cfg.driver === "s3") {

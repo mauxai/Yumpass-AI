@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ShellLayout } from "@/components/ShellLayout";
 import { Icon } from "@/components/Icon";
 import { NewProjectButton } from "@/components/NewProjectButton";
+import { FadeImage } from "@/components/FadeImage";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +35,12 @@ export default async function ProjectsPage({
       skip,
       take: pageSize,
       select: {
-        id:        true,
-        name:      true,
-        createdAt: true,
-        updatedAt: true,
-        _count:    { select: { edits: true } },
+        id:            true,
+        name:          true,
+        originalImage: true,
+        createdAt:     true,
+        updatedAt:     true,
+        _count:        { select: { edits: true } },
       },
     }),
     prisma.project.count({ where }),
@@ -47,7 +49,7 @@ export default async function ProjectsPage({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <ShellLayout title="Projects" titleKey="projects.title" subtitle="All your image editing projects." subtitleKey="projects.subtitle">
+    <ShellLayout title="Image Studio" titleKey="nav.imageStudio" subtitle="All your image editing projects and generations." subtitleKey="projects.subtitle">
       <div className="space-y-5">
         {/* Toolbar */}
         <div className="flex items-center gap-3 flex-wrap">
@@ -100,14 +102,20 @@ export default async function ProjectsPage({
               <Link
                 key={p.id}
                 href={`/editor/${p.id}`}
-                className="group rounded-2xl border border-line bg-bg-1 overflow-hidden hover:border-accent/40 hover:shadow-md transition-all"
+                className="group rounded-2xl border border-line bg-bg-1 overflow-hidden hover:border-accent/40 hover:shadow-md transition-all flex flex-col"
               >
-                <div className="aspect-[4/3] bg-bg-2 flex items-center justify-center border-b border-line">
-                  <div className="w-12 h-12 rounded-full bg-bg-3 flex items-center justify-center text-fg-3 group-hover:text-accent transition-colors">
-                    <Icon name="image" size={22} />
-                  </div>
+                {/* Thumbnail Preview Area with Shimmer & Blur-up */}
+                <div className="aspect-[4/3] w-full relative bg-bg-2 flex items-center justify-center border-b border-line overflow-hidden">
+                  <FadeImage
+                    src={`/api/v1/projects/${p.id}/thumb`}
+                    lqipSrc={`/api/v1/projects/${p.id}/thumb?lqip=1`}
+                    alt={p.name}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                    className="group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                 </div>
-                <div className="p-4">
+                <div className="p-4 flex-1 flex flex-col justify-between">
                   <div className="text-[13px] font-semibold text-fg-0 truncate">{p.name}</div>
                   <div className="flex items-center justify-between mt-2">
                     <span className="text-[11px] text-fg-3">

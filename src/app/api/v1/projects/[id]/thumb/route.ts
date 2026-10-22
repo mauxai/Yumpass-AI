@@ -41,7 +41,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  let storedValue: string;
+  let storedValue: string | null | undefined;
   if (version && version !== "original") {
     // A specific edit — scoped to this (already ownership-checked) project.
     const edit = await prisma.edit.findFirst({
@@ -56,8 +56,18 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     storedValue = project.edits[0]?.image ?? project.originalImage;
   }
 
-  // readImageAsDataUrl handles both: legacy "data:..." and new "/storage/..." or "https://..." URLs
-  const dataUrl = await readImageAsDataUrl(storedValue);
+  if (!storedValue) {
+    return NextResponse.json({ error: "No image found" }, { status: 404 });
+  }
+
+  let dataUrl: string;
+  try {
+    // readImageAsDataUrl handles both: legacy "data:..." and new "/storage/..." or "https://..." URLs
+    dataUrl = await readImageAsDataUrl(storedValue);
+  } catch (err) {
+    console.warn(`[projects/thumb] Could not read image for project ${params.id}:`, err);
+    return NextResponse.json({ error: "Image unavailable" }, { status: 404 });
+  }
 
   const match = dataUrl.match(/^data:(.+?);base64,(.*)$/);
   if (!match) {

@@ -45,8 +45,7 @@ type NavGroup = {
 
 const USER_TOOL_ITEMS: NavItem[] = [
   { key: "home",         icon: "sparkles", labelKey: "nav.home",        label: "AI Chat",      href: "/" },
-  { key: "image-studio", icon: "sparkles", labelKey: "nav.imageStudio", label: "Image Studio", href: "/studio/image" },
-  { key: "projects",     icon: "image",    labelKey: "projects.title",  label: "Projects",     href: "/projects" },
+  { key: "projects",     icon: "image",    labelKey: "nav.imageStudio", label: "Image Studio", href: "/projects" },
   { key: "video-studio", icon: "film",     labelKey: "nav.videoStudio", label: "Video Studio", href: "/projects/video" },
 ];
 
@@ -135,7 +134,7 @@ function isActive(pathname: string, item: NavItem): boolean {
   if (item.key === "admin") return pathname === "/admin";
   if (item.key === "projects") {
     return (
-      (pathname === "/projects" || pathname.startsWith("/editor")) &&
+      (pathname === "/projects" || pathname.startsWith("/editor") || pathname.startsWith("/studio/image")) &&
       !pathname.startsWith("/projects/video")
     );
   }
