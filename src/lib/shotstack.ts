@@ -173,7 +173,11 @@ export async function renderShotstackTimeline(
     console.error("Shotstack render error response:", JSON.stringify(data, null, 2));
 
     let detailStr = "";
-    if (data.response?.error?.details) {
+    if (data.errors && Array.isArray(data.errors)) {
+      detailStr = data.errors
+        .map((e: any) => e.detail || e.title || JSON.stringify(e))
+        .join("; ");
+    } else if (data.response?.error?.details) {
       if (Array.isArray(data.response.error.details)) {
         detailStr = data.response.error.details
           .map((d: any) => (typeof d === "string" ? d : (d.message || JSON.stringify(d))))
@@ -236,6 +240,8 @@ export function buildMultiClipTimeline({
   clips,
   soundtrackUrl,
   soundtrackVolume = 0.5,
+  soundtrackFade,
+  soundtrackStart,
   textOverlays = [],
   watermarkUrl,
   watermarkPosition = "topRight",
@@ -254,9 +260,12 @@ export function buildMultiClipTimeline({
     effect?: ShotstackClip["effect"];
     speed?: number;
     volume?: number;
+    isImage?: boolean;
   }[];
   soundtrackUrl?: string;
   soundtrackVolume?: number;
+  soundtrackFade?: "none" | "fadeIn" | "fadeOut" | "fadeInFadeOut";
+  soundtrackStart?: number;
   textOverlays?: {
     text: string;
     style?: string;
@@ -340,16 +349,17 @@ export function buildMultiClipTimeline({
     const clipLength = Number(clip.length) || 5;
     currentStart = startTime + clipLength;
 
+    const isImg = clip.isImage || /\.(jpe?g|png|webp|bmp)$/i.test(clip.videoUrl);
     const assetObj: ShotstackAsset = {
-      type: "video",
+      type: isImg ? "image" : "video",
       src: clip.videoUrl,
     };
 
-    if (typeof clip.trim === "number" && clip.trim > 0) {
+    if (typeof clip.trim === "number" && clip.trim > 0 && !isImg) {
       assetObj.trim = clip.trim;
     }
 
-    if (typeof clip.volume === "number" && !isNaN(clip.volume)) {
+    if (typeof clip.volume === "number" && !isNaN(clip.volume) && !isImg) {
       assetObj.volume = Math.max(0, Math.min(1, clip.volume));
     }
 
@@ -371,6 +381,9 @@ export function buildMultiClipTimeline({
       if (mappedEffect === "slideSlow") mappedEffect = "slideLeftSlow";
       if (mappedEffect === "slideFast") mappedEffect = "slideLeftFast";
       shotstackClip.effect = mappedEffect as any;
+    } else if (isImg) {
+      // Default Ken-Burns motion for still images
+      shotstackClip.effect = "zoomIn";
     }
 
     // Transitions: never pass undefined or "none" in transition object
@@ -394,11 +407,34 @@ export function buildMultiClipTimeline({
   };
 
   if (soundtrackUrl && soundtrackUrl.trim()) {
-    timeline.soundtrack = {
-      src: soundtrackUrl.trim(),
-      volume: typeof soundtrackVolume === "number" ? Math.max(0, Math.min(1, soundtrackVolume)) : 0.5,
-      effect: "fadeInFadeOut",
-    };
+    const totalDuration = clips.reduce((acc, c) => acc + (Number(c.length) || 0), 0);
+    const fadeEffect = soundtrackFade === "none" ? undefined : (soundtrackFade || "fadeInFadeOut");
+
+    if (typeof soundtrackStart === "number" && soundtrackStart > 0) {
+      tracks.push({
+        clips: [
+          {
+            asset: {
+              type: "audio",
+              src: soundtrackUrl.trim(),
+              volume: typeof soundtrackVolume === "number" ? Math.max(0, Math.min(1, soundtrackVolume)) : 0.5,
+            },
+            start: soundtrackStart,
+            length: Math.max(1, totalDuration - soundtrackStart),
+            transition: fadeEffect ? {
+              in: fadeEffect === "fadeIn" || fadeEffect === "fadeInFadeOut" ? "fade" : undefined,
+              out: fadeEffect === "fadeOut" || fadeEffect === "fadeInFadeOut" ? "fade" : undefined,
+            } : undefined,
+          },
+        ],
+      });
+    } else {
+      timeline.soundtrack = {
+        src: soundtrackUrl.trim(),
+        volume: typeof soundtrackVolume === "number" ? Math.max(0, Math.min(1, soundtrackVolume)) : 0.5,
+        ...(fadeEffect ? { effect: fadeEffect } : {}),
+      };
+    }
   }
 
   return timeline;

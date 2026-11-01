@@ -1,125 +1,45 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Button, Input, Label } from "@/components/ui";
+import { Button } from "@/components/ui";
 import {
-  Scissors,
-  Plus,
-  Trash2,
-  Play,
-  Pause,
-  Download,
-  Music,
-  Type,
-  Layers,
+  EditClipItem,
+  TextOverlayItem,
+  VideoEditRecord,
+  SidebarTabType,
+  TransitionType,
+} from "./types";
+import { IconRail } from "./sidebar/IconRail";
+import { AssetDrawer } from "./sidebar/AssetDrawer";
+import { PreviewCanvas } from "./canvas/PreviewCanvas";
+import { CanvasTransportBar } from "./canvas/CanvasTransportBar";
+import { ContextualInspector } from "./inspector/ContextualInspector";
+import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
+import {
   Sparkles,
+  Download,
   RefreshCw,
-  Film,
-  Upload,
-  Copy,
-  ArrowLeft,
-  ArrowRight,
-  ZoomIn,
-  ZoomOut,
-  Sliders,
   Clock,
+  X,
+  Layers,
 } from "lucide-react";
-
-export type TransitionType =
-  | "fade"
-  | "wipeLeft"
-  | "wipeRight"
-  | "slideLeft"
-  | "slideRight"
-  | "slideUp"
-  | "slideDown"
-  | "carouselLeft"
-  | "carouselRight";
-
-export type FilterType =
-  | "none"
-  | "greyscale"
-  | "sepia"
-  | "blur"
-  | "boost"
-  | "contrast"
-  | "darken"
-  | "lighten";
-
-export type MotionEffectType =
-  | "none"
-  | "zoomIn"
-  | "zoomOut"
-  | "slideLeftSlow"
-  | "slideRightSlow"
-  | "slideUpSlow"
-  | "slideDownSlow";
-
-export interface EditClipItem {
-  id: string;
-  videoUrl: string;
-  previewUrl?: string;
-  length: number;
-  trim: number;
-  transitionIn?: TransitionType;
-  transitionOut?: TransitionType;
-  filter?: FilterType;
-  effect?: MotionEffectType;
-  fit?: "cover" | "contain" | "crop";
-  speed?: number;
-  volume?: number;
-  uploading?: boolean;
-}
-
-export interface TextOverlayItem {
-  id: string;
-  text: string;
-  position: "center" | "top" | "bottom";
-  style: "minimal" | "block" | "marker" | "future";
-  color: string;
-  background?: string;
-  start: number;
-  length: number;
-  size?: "small" | "medium" | "large";
-}
-
-export interface VideoEditRecord {
-  id: string;
-  title: string;
-  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
-  videoUrl: string | null;
-  thumbnailUrl: string | null;
-  duration: number | null;
-  aspectRatio: string;
-  resolution: string;
-  creditCost: number;
-  errorMessage?: string | null;
-  createdAt: string;
-}
-
-const CSS_FILTER_MAP: Record<FilterType, string> = {
-  none: "none",
-  greyscale: "grayscale(100%)",
-  sepia: "sepia(100%)",
-  blur: "blur(3px)",
-  boost: "saturate(200%) contrast(110%)",
-  contrast: "contrast(160%)",
-  darken: "brightness(65%)",
-  lighten: "brightness(135%)",
-};
 
 export function VideoEditorStudio({
   initialVideoUrl,
 }: {
   initialVideoUrl?: string;
 }) {
+  // Master Studio State
   const [title, setTitle] = useState("My Video Edit");
   const [clips, setClips] = useState<EditClipItem[]>([]);
   const [soundtrackUrl, setSoundtrackUrl] = useState("");
   const [soundtrackVolume, setSoundtrackVolume] = useState(0.5);
+  const [soundtrackStart, setSoundtrackStart] = useState<number>(0);
+  const [soundtrackFade, setSoundtrackFade] = useState<"none" | "fadeIn" | "fadeOut" | "fadeInFadeOut">("fadeInFadeOut");
   const [textOverlays, setTextOverlays] = useState<TextOverlayItem[]>([]);
-  const [aspectRatio, setAspectRatio] = useState<"16:9" | "9:16" | "1:1">("16:9");
+  const [aspectRatio, setAspectRatio] = useState<"16:9" | "9:16" | "1:1" | "4:5" | "4:3">("16:9");
   const [resolution, setResolution] = useState<"sd" | "hd" | "1080">("hd");
+  const [exportFormat, setExportFormat] = useState<"mp4" | "gif">("mp4");
 
   // Watermark state
   const [watermarkUrl, setWatermarkUrl] = useState("");
@@ -129,40 +49,43 @@ export function VideoEditorStudio({
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.85);
   const [watermarkScale, setWatermarkScale] = useState(0.15);
 
-  // Gallery & User history
+  // Panels & Workspace state
+  const [sidebarTab, setSidebarTab] = useState<SidebarTabType | null>("media");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+
+  // Selection state
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
+
+  // Playhead & Transport state
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [zoom, setZoom] = useState(24);
+
+  // A/B Dual-Player Ping-Pong Engine Refs
+  const videoSlotARef = useRef<HTMLVideoElement>(null);
+  const videoSlotBRef = useRef<HTMLVideoElement>(null);
+  const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
+  const currentSlotSrcRef = useRef<{ 0: string; 1: string }>({ 0: "", 1: "" });
+  const audioPreviewRef = useRef<HTMLAudioElement>(null);
+
+  // Server History & Cloud Rendering
   const [availableVideos, setAvailableVideos] = useState<{ id: string; url: string; prompt: string }[]>([]);
   const [editHistory, setEditHistory] = useState<VideoEditRecord[]>([]);
   const [activeEdit, setActiveEdit] = useState<VideoEditRecord | null>(null);
   const [rendering, setRendering] = useState(false);
   const [userCredits, setUserCredits] = useState<number | null>(null);
-
-  // Selection & Inspector State
-  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
-  const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"timeline" | "watermark" | "audio">("timeline");
-
-  // Timeline & Playhead
-  const [currentTime, setCurrentTime] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [zoom, setZoom] = useState(24); // pixels per second
-  const timelineRulerRef = useRef<HTMLDivElement>(null);
-
-  // Custom clip input
-  const [customClipUrl, setCustomClipUrl] = useState("");
-
-  // Live video preview
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const audioPreviewRef = useRef<HTMLAudioElement>(null);
-
-  // Upload refs
-  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [uploadingWatermark, setUploadingWatermark] = useState(false);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const audioInputRef = useRef<HTMLInputElement>(null);
-  const watermarkInputRef = useRef<HTMLInputElement>(null);
 
-  // Compute total duration
+  // Local draft auto-save and restore
+  const DRAFT_KEY = "6amstudio_video_editor_draft";
+  const [draftAvailable, setDraftAvailable] = useState(false);
+  const [draftTimestamp, setDraftTimestamp] = useState<string | null>(null);
+
+  // Computed total duration
   const totalDuration = useMemo(() => {
     return clips.reduce((acc, c) => acc + (Number(c.length) || 0), 0);
   }, [clips]);
@@ -186,6 +109,16 @@ export function VideoEditorStudio({
     );
   }, [clipsWithTiming, currentTime]);
 
+  // Find next clip in sequence for A/B player preloading
+  const nextClipInfo = useMemo(() => {
+    if (!activeClipInfo) return null;
+    const currentIdx = clipsWithTiming.findIndex((c) => c.id === activeClipInfo.id);
+    if (currentIdx >= 0 && currentIdx < clipsWithTiming.length - 1) {
+      return clipsWithTiming[currentIdx + 1];
+    }
+    return null;
+  }, [clipsWithTiming, activeClipInfo]);
+
   // Find active text overlays at current playhead
   const activeTextOverlays = useMemo(() => {
     return textOverlays.filter(
@@ -203,128 +136,142 @@ export function VideoEditorStudio({
     return textOverlays.find((t) => t.id === selectedTextId) || null;
   }, [textOverlays, selectedTextId]);
 
-  // Handle media file upload with instant local preview
-  async function handleFileUpload(
-    e: React.ChangeEvent<HTMLInputElement>,
-    type: "video" | "audio" | "watermark"
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // -------------------------------------------------------------
+  // Draft Autosave & Restore Mechanism
+  // -------------------------------------------------------------
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.clips && parsed.clips.length > 0 && !initialVideoUrl) {
+          setDraftAvailable(true);
+          setDraftTimestamp(parsed.savedAt ? new Date(parsed.savedAt).toLocaleTimeString() : null);
+        }
+      }
+    } catch {}
+  }, [initialVideoUrl]);
 
-    if (type === "video") {
-      setUploadingVideo(true);
-      const localBlobUrl = URL.createObjectURL(file);
-      const tempClipId = Math.random().toString(36).substring(7);
+  useEffect(() => {
+    if (clips.length === 0) return;
+    const timeout = setTimeout(() => {
+      try {
+        const draftData = {
+          title,
+          clips: clips.filter((c) => !c.uploading && c.videoUrl && !c.videoUrl.startsWith("blob:")),
+          soundtrackUrl: soundtrackUrl.startsWith("blob:") ? "" : soundtrackUrl,
+          soundtrackVolume,
+          soundtrackStart,
+          soundtrackFade,
+          textOverlays,
+          watermarkUrl: watermarkUrl.startsWith("blob:") ? "" : watermarkUrl,
+          watermarkPosition,
+          watermarkOpacity,
+          watermarkScale,
+          aspectRatio,
+          resolution,
+          format: exportFormat,
+          savedAt: new Date().toISOString(),
+        };
+        if (draftData.clips.length > 0) {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(draftData));
+        }
+      } catch {}
+    }, 1200);
 
-      // Probe real video duration instantaneously from file header
-      const probe = document.createElement("video");
-      probe.preload = "metadata";
-      probe.src = localBlobUrl;
+    return () => clearTimeout(timeout);
+  }, [
+    title,
+    clips,
+    soundtrackUrl,
+    soundtrackVolume,
+    soundtrackStart,
+    soundtrackFade,
+    textOverlays,
+    watermarkUrl,
+    watermarkPosition,
+    watermarkOpacity,
+    watermarkScale,
+    aspectRatio,
+    resolution,
+    exportFormat,
+  ]);
 
-      const setupClip = (durationSec: number) => {
-        setClips((prev) => [
-          ...prev,
-          {
-            id: tempClipId,
-            videoUrl: localBlobUrl,
-            previewUrl: localBlobUrl,
-            length: durationSec,
-            trim: 0,
-            transitionIn: prev.length > 0 ? "fade" : undefined,
-            filter: "none",
-            effect: "none",
-            fit: "cover",
-            volume: 1,
-            uploading: true,
-          },
-        ]);
-        setSelectedClipId(tempClipId);
-      };
-
-      probe.onloadedmetadata = () => {
-        const realDuration = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
-        setupClip(realDuration);
-      };
-
-      probe.onerror = () => {
-        setupClip(5);
-      };
-
-      // Upload in background to avoid blocking the user
-      const form = new FormData();
-      form.append("file", file);
-      form.append("type", "video");
-
-      fetch("/api/v1/video/edit/upload", {
-        method: "POST",
-        body: form,
-      })
-        .then(async (res) => {
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Failed to upload video clip");
-          setClips((prev) =>
-            prev.map((c) =>
-              c.id === tempClipId
-                ? { ...c, videoUrl: data.url, uploading: false }
-                : c
-            )
-          );
-        })
-        .catch((err: any) => {
-          alert(err.message || "Failed to upload video clip to server");
-          setClips((prev) => prev.filter((c) => c.id !== tempClipId));
-        })
-        .finally(() => {
-          setUploadingVideo(false);
-        });
-    } else if (type === "audio") {
-      setUploadingAudio(true);
-      const localBlobUrl = URL.createObjectURL(file);
-      setSoundtrackUrl(localBlobUrl);
-
-      const form = new FormData();
-      form.append("file", file);
-      form.append("type", "audio");
-
-      fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
-        .then(async (res) => {
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Failed to upload soundtrack");
-          setSoundtrackUrl(data.url);
-        })
-        .catch((err: any) => {
-          alert(err.message || "Failed to upload audio file");
-        })
-        .finally(() => {
-          setUploadingAudio(false);
-        });
-    } else {
-      setUploadingWatermark(true);
-      const localBlobUrl = URL.createObjectURL(file);
-      setWatermarkUrl(localBlobUrl);
-
-      const form = new FormData();
-      form.append("file", file);
-      form.append("type", "video");
-
-      fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
-        .then(async (res) => {
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Failed to upload logo watermark");
-          setWatermarkUrl(data.url);
-        })
-        .catch((err: any) => {
-          alert(err.message || "Failed to upload logo");
-        })
-        .finally(() => {
-          setUploadingWatermark(false);
-        });
-    }
-
-    e.target.value = "";
+  function restoreDraft() {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (!saved) return;
+      const data = JSON.parse(saved);
+      if (data.title) setTitle(data.title);
+      if (data.clips?.length) setClips(data.clips);
+      if (data.soundtrackUrl) setSoundtrackUrl(data.soundtrackUrl);
+      if (data.soundtrackVolume !== undefined) setSoundtrackVolume(data.soundtrackVolume);
+      if (data.soundtrackStart !== undefined) setSoundtrackStart(data.soundtrackStart);
+      if (data.soundtrackFade) setSoundtrackFade(data.soundtrackFade);
+      if (data.textOverlays?.length) setTextOverlays(data.textOverlays);
+      if (data.watermarkUrl) setWatermarkUrl(data.watermarkUrl);
+      if (data.watermarkPosition) setWatermarkPosition(data.watermarkPosition);
+      if (data.watermarkOpacity !== undefined) setWatermarkOpacity(data.watermarkOpacity);
+      if (data.watermarkScale !== undefined) setWatermarkScale(data.watermarkScale);
+      if (data.aspectRatio) setAspectRatio(data.aspectRatio);
+      if (data.resolution) setResolution(data.resolution);
+      if (data.format) setExportFormat(data.format);
+      setDraftAvailable(false);
+    } catch {}
   }
 
-  // Load initial data
+  function discardDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    setDraftAvailable(false);
+  }
+
+  // -------------------------------------------------------------
+  // Keyboard Shortcuts (Space, Split, Delete, Nudge)
+  // -------------------------------------------------------------
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const activeEl = document.activeElement;
+      if (
+        activeEl &&
+        (activeEl.tagName === "INPUT" ||
+          activeEl.tagName === "TEXTAREA" ||
+          activeEl.tagName === "SELECT")
+      ) {
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      } else if (e.key === "s" || e.key === "S" || e.key === "c" || e.key === "C") {
+        e.preventDefault();
+        splitClipAtPlayhead();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedClipId) {
+          e.preventDefault();
+          removeClip(selectedClipId);
+        } else if (selectedTextId) {
+          e.preventDefault();
+          removeTextOverlay(selectedTextId);
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCurrentTime((t) => Math.max(0, Math.round((t - 0.1) * 10) / 10));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCurrentTime((t) => Math.min(totalDuration, Math.round((t + 0.1) * 10) / 10));
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [totalDuration, selectedClipId, selectedTextId, activeClipInfo, currentTime]);
+
+  // -------------------------------------------------------------
+  // Initial Data & Polling
+  // -------------------------------------------------------------
   useEffect(() => {
     fetchAvailableVideos();
     fetchUserCredits();
@@ -416,51 +363,70 @@ export function VideoEditorStudio({
   }, [activeEdit]);
 
   // -------------------------------------------------------------
-  // Real-Time Playhead Transport Loop & Video Sync
+  // Real-Time Playhead Transport Loop & A/B Dual-Video Sync
   // -------------------------------------------------------------
-  const currentVideoSrcRef = useRef<string>("");
+  const activeVideoRef = activeSlot === 0 ? videoSlotARef : videoSlotBRef;
+  const inactiveVideoRef = activeSlot === 0 ? videoSlotBRef : videoSlotARef;
 
-  // Synchronize HTML5 video element when activeClip source changes
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !activeClipInfo) return;
+    if (!activeClipInfo) return;
+    const activeVid = activeVideoRef.current;
+    const inactiveVid = inactiveVideoRef.current;
 
     const targetUrl = activeClipInfo.previewUrl || activeClipInfo.videoUrl;
     const clipOffset = Math.max(0, currentTime - activeClipInfo.start);
     const targetVideoTime = (activeClipInfo.trim || 0) + clipOffset;
 
-    // If different video source
-    if (currentVideoSrcRef.current !== targetUrl && targetUrl) {
-      currentVideoSrcRef.current = targetUrl;
-      video.src = targetUrl;
-      video.load();
-      video.onloadedmetadata = () => {
-        video.currentTime = targetVideoTime;
-        if (isPlaying) {
-          video.play().catch(() => {});
+    if (activeVid && !activeClipInfo.isImage) {
+      if (currentSlotSrcRef.current[activeSlot] !== targetUrl && targetUrl) {
+        currentSlotSrcRef.current[activeSlot] = targetUrl;
+        activeVid.src = targetUrl;
+        activeVid.load();
+        activeVid.onloadedmetadata = () => {
+          activeVid.currentTime = targetVideoTime;
+          if (isPlaying) activeVid.play().catch(() => {});
+        };
+      } else {
+        if (!isPlaying && Math.abs(activeVid.currentTime - targetVideoTime) > 0.05) {
+          activeVid.currentTime = targetVideoTime;
         }
-      };
-      return;
+      }
+      activeVid.volume = activeClipInfo.volume !== undefined ? activeClipInfo.volume : 1;
     }
 
-    if (!isPlaying) {
-      if (Math.abs(video.currentTime - targetVideoTime) > 0.05) {
-        video.currentTime = targetVideoTime;
-      }
-      if (!video.paused) {
-        video.pause();
+    if (inactiveVid && nextClipInfo && !nextClipInfo.isImage) {
+      const nextUrl = nextClipInfo.previewUrl || nextClipInfo.videoUrl;
+      const inactiveSlot = activeSlot === 0 ? 1 : 0;
+      if (currentSlotSrcRef.current[inactiveSlot] !== nextUrl && nextUrl) {
+        currentSlotSrcRef.current[inactiveSlot] = nextUrl;
+        inactiveVid.src = nextUrl;
+        inactiveVid.load();
+        inactiveVid.onloadedmetadata = () => {
+          inactiveVid.currentTime = nextClipInfo.trim || 0;
+          inactiveVid.pause();
+        };
       }
     }
+  }, [
+    activeClipInfo?.id,
+    activeClipInfo?.previewUrl,
+    activeClipInfo?.videoUrl,
+    activeClipInfo?.trim,
+    activeClipInfo?.isImage,
+    nextClipInfo?.id,
+    nextClipInfo?.previewUrl,
+    nextClipInfo?.videoUrl,
+    nextClipInfo?.trim,
+    nextClipInfo?.isImage,
+    activeSlot,
+    isPlaying,
+  ]);
 
-    // Clip volume
-    video.volume = activeClipInfo.volume !== undefined ? activeClipInfo.volume : 1;
-  }, [activeClipInfo?.id, activeClipInfo?.previewUrl, activeClipInfo?.videoUrl, activeClipInfo?.trim, isPlaying]);
-
-  // When paused and currentTime changes (scrubbing, trim changes, manual seek)
+  // When paused and currentTime changes
   useEffect(() => {
     if (isPlaying) return;
-    const video = videoRef.current;
-    if (!video || !activeClipInfo) return;
+    const video = activeVideoRef.current;
+    if (!video || !activeClipInfo || activeClipInfo.isImage) return;
 
     const clipOffset = Math.max(0, currentTime - activeClipInfo.start);
     const targetVideoTime = (activeClipInfo.trim || 0) + clipOffset;
@@ -468,17 +434,14 @@ export function VideoEditorStudio({
     if (Math.abs(video.currentTime - targetVideoTime) > 0.05) {
       video.currentTime = targetVideoTime;
     }
-  }, [currentTime, isPlaying, activeClipInfo]);
+  }, [currentTime, isPlaying, activeClipInfo, activeVideoRef]);
 
-  // Smooth playback loop driven by HTML5 video playback
+  // High-performance animation frame playback loop
   useEffect(() => {
     if (!isPlaying) {
-      if (videoRef.current && !videoRef.current.paused) {
-        videoRef.current.pause();
-      }
-      if (audioPreviewRef.current && !audioPreviewRef.current.paused) {
-        audioPreviewRef.current.pause();
-      }
+      videoSlotARef.current?.pause();
+      videoSlotBRef.current?.pause();
+      audioPreviewRef.current?.pause();
       return;
     }
 
@@ -487,24 +450,33 @@ export function VideoEditorStudio({
       return;
     }
 
-    const video = videoRef.current;
-    if (video && video.paused) {
-      video.play().catch(() => {});
+    const vid = activeVideoRef.current;
+    if (vid && !activeClipInfo?.isImage && vid.paused) {
+      vid.play().catch(() => {});
     }
 
     let animationFrameId: number;
     let lastTime = performance.now();
 
     const tick = () => {
-      const vid = videoRef.current;
-      if (vid && activeClipInfo && !vid.seeking) {
+      const currentActiveVid = activeSlot === 0 ? videoSlotARef.current : videoSlotBRef.current;
+
+      if (currentActiveVid && activeClipInfo && !activeClipInfo.isImage && !currentActiveVid.seeking) {
         const trim = activeClipInfo.trim || 0;
-        const elapsedInClip = Math.max(0, vid.currentTime - trim);
+        const elapsedInClip = Math.max(0, currentActiveVid.currentTime - trim);
 
         if (elapsedInClip >= activeClipInfo.length) {
           const currentIdx = clipsWithTiming.findIndex((c) => c.id === activeClipInfo.id);
           if (currentIdx >= 0 && currentIdx < clipsWithTiming.length - 1) {
             const nextClip = clipsWithTiming[currentIdx + 1];
+            if (!nextClip.isImage) {
+              const inactiveVid = activeSlot === 0 ? videoSlotBRef.current : videoSlotARef.current;
+              currentActiveVid.pause();
+              if (inactiveVid) {
+                inactiveVid.play().catch(() => {});
+              }
+              setActiveSlot((s) => (s === 0 ? 1 : 0));
+            }
             setCurrentTime(nextClip.start);
           } else {
             setIsPlaying(false);
@@ -514,7 +486,7 @@ export function VideoEditorStudio({
         } else {
           setCurrentTime(activeClipInfo.start + elapsedInClip);
         }
-      } else if (!vid) {
+      } else {
         const now = performance.now();
         const deltaSec = (now - lastTime) / 1000;
         lastTime = now;
@@ -533,43 +505,51 @@ export function VideoEditorStudio({
 
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isPlaying, totalDuration, activeClipInfo, clipsWithTiming]);
+  }, [isPlaying, totalDuration, activeClipInfo, clipsWithTiming, activeSlot, activeVideoRef]);
 
-  // Synchronize audio soundtrack
+  // Synchronize audio soundtrack with start offset
   useEffect(() => {
     const audio = audioPreviewRef.current;
     if (!audio || !soundtrackUrl) return;
 
     audio.volume = soundtrackVolume;
     if (isPlaying) {
-      if (audio.paused) {
-        audio.currentTime = currentTime % (audio.duration || 1000);
-        audio.play().catch(() => {});
+      if (currentTime >= soundtrackStart) {
+        const audioOffset = (currentTime - soundtrackStart) % (audio.duration || 1000);
+        if (audio.paused) {
+          audio.currentTime = audioOffset;
+          audio.play().catch(() => {});
+        } else if (Math.abs(audio.currentTime - audioOffset) > 0.2) {
+          audio.currentTime = audioOffset;
+        }
+      } else {
+        if (!audio.paused) audio.pause();
       }
     } else {
       if (!audio.paused) audio.pause();
     }
-  }, [soundtrackUrl, soundtrackVolume, isPlaying, currentTime]);
+  }, [isPlaying, currentTime, soundtrackUrl, soundtrackVolume, soundtrackStart]);
 
   // -------------------------------------------------------------
-  // Timeline Actions: Add, Split, Reorder, Trim, Delete
+  // Operations & Handlers
   // -------------------------------------------------------------
-  function addClip(url: string, duration?: number, previewUrl?: string) {
-    if (!url) return;
+  function addClip(url: string, durationSec: number = 5, isImage: boolean = false) {
     const newClip: EditClipItem = {
       id: Math.random().toString(36).substring(7),
       videoUrl: url,
-      previewUrl: previewUrl || url,
-      length: duration || 5,
+      previewUrl: url,
+      length: durationSec,
       trim: 0,
       transitionIn: clips.length > 0 ? "fade" : undefined,
       filter: "none",
-      effect: "none",
+      effect: isImage ? "zoomIn" : "none",
       fit: "cover",
-      volume: 1,
+      volume: isImage ? 0 : 1,
+      isImage,
     };
     setClips((prev) => [...prev, newClip]);
     setSelectedClipId(newClip.id);
+    setSelectedTextId(null);
   }
 
   function removeClip(id: string) {
@@ -577,34 +557,81 @@ export function VideoEditorStudio({
     if (selectedClipId === id) setSelectedClipId(null);
   }
 
+  function duplicateClip(clip: EditClipItem) {
+    const duplicated: EditClipItem = {
+      ...clip,
+      id: Math.random().toString(36).substring(7),
+    };
+    const index = clips.findIndex((c) => c.id === clip.id);
+    const updated = [...clips];
+    updated.splice(index + 1, 0, duplicated);
+    setClips(updated);
+    setSelectedClipId(duplicated.id);
+  }
+
   function moveClip(index: number, direction: "left" | "right") {
+    if (
+      (direction === "left" && index === 0) ||
+      (direction === "right" && index === clips.length - 1)
+    ) {
+      return;
+    }
     const targetIndex = direction === "left" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= clips.length) return;
     const updated = [...clips];
     const [moved] = updated.splice(index, 1);
     updated.splice(targetIndex, 0, moved);
     setClips(updated);
   }
 
-  function duplicateClip(clip: EditClipItem) {
-    const index = clips.findIndex((c) => c.id === clip.id);
-    const newClip: EditClipItem = {
-      ...clip,
-      id: Math.random().toString(36).substring(7),
+  function handleClipTrimDrag(
+    e: React.MouseEvent,
+    clipId: string,
+    edge: "left" | "right"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    const startX = e.clientX;
+    const targetClip = clips.find((c) => c.id === clipId);
+    if (!targetClip) return;
+
+    const initialLength = targetClip.length;
+    const initialTrim = targetClip.trim || 0;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      const deltaSec = deltaX / zoom;
+
+      if (edge === "right") {
+        const newLength = Math.max(0.5, Math.round((initialLength + deltaSec) * 10) / 10);
+        setClips((prev) =>
+          prev.map((c) => (c.id === clipId ? { ...c, length: newLength } : c))
+        );
+      } else {
+        const newTrim = Math.max(0, Math.round((initialTrim + deltaSec) * 10) / 10);
+        const deltaTrim = newTrim - initialTrim;
+        const newLength = Math.max(0.5, Math.round((initialLength - deltaTrim) * 10) / 10);
+        setClips((prev) =>
+          prev.map((c) =>
+            c.id === clipId ? { ...c, trim: newTrim, length: newLength } : c
+          )
+        );
+      }
     };
-    const updated = [...clips];
-    updated.splice(index + 1, 0, newClip);
-    setClips(updated);
-    setSelectedClipId(newClip.id);
+
+    const handleMouseUp = () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
   }
 
-  // Split active clip at current playhead
   function splitClipAtPlayhead() {
     if (!activeClipInfo) return;
     const clip = activeClipInfo;
     const offset = currentTime - clip.start;
 
-    // Must be at least 0.5s from either boundary
     if (offset < 0.5 || offset > clip.length - 0.5) {
       alert("Please move the playhead further inside the clip to split (at least 0.5s from start/end).");
       return;
@@ -633,17 +660,19 @@ export function VideoEditorStudio({
     setSelectedClipId(secondPart.id);
   }
 
-  // Text overlay controls
-  function addTextOverlay() {
+  function addTextOverlay(presetStyle: "minimal" | "block" | "marker" | "future" = "minimal") {
     const newText: TextOverlayItem = {
       id: Math.random().toString(36).substring(7),
-      text: "NEW TITLE",
+      text: presetStyle === "future" ? "CYBER TITLE" : "NEW TITLE",
       position: "bottom",
-      style: "minimal",
-      color: "#ffffff",
+      style: presetStyle,
+      color: presetStyle === "future" ? "#22d3ee" : presetStyle === "marker" ? "#fde047" : "#ffffff",
       start: Math.round(currentTime * 10) / 10,
       length: 3,
       size: "medium",
+      x: 50,
+      y: 75,
+      scale: 1.0,
     };
     setTextOverlays((prev) => [...prev, newText]);
     setSelectedTextId(newText.id);
@@ -655,43 +684,119 @@ export function VideoEditorStudio({
     if (selectedTextId === id) setSelectedTextId(null);
   }
 
-  // Handle timeline scrubber drag/click
-  const isDraggingRulerRef = useRef(false);
+  async function processUploadedFiles(files: File[]) {
+    if (!files || files.length === 0) return;
+    setUploadingMedia(true);
 
-  function updateSeekFromX(clientX: number) {
-    if (!timelineRulerRef.current) return;
-    const rect = timelineRulerRef.current.getBoundingClientRect();
-    const clickX = clientX - rect.left;
-    const newTime = Math.max(0, Math.min(totalDuration, clickX / zoom));
-    setCurrentTime(Math.round(newTime * 10) / 10);
-  }
+    for (const file of files) {
+      const isImg = file.type.startsWith("image/") || /\.(jpe?g|png|webp|bmp)$/i.test(file.name);
+      const isAud = file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac)$/i.test(file.name);
+      const localBlobUrl = URL.createObjectURL(file);
+      const tempId = Math.random().toString(36).substring(7);
 
-  function handleRulerMouseDown(e: React.MouseEvent<HTMLDivElement>) {
-    isDraggingRulerRef.current = true;
-    if (isPlaying) setIsPlaying(false);
-    updateSeekFromX(e.clientX);
+      if (isAud) {
+        setSoundtrackUrl(localBlobUrl);
+        const form = new FormData();
+        form.append("file", file);
+        form.append("type", "audio");
 
-    const handleMouseMove = (ev: MouseEvent) => {
-      if (isDraggingRulerRef.current) {
-        updateSeekFromX(ev.clientX);
+        fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+          .then(async (res) => {
+            const data = await res.json();
+            if (res.ok && data.url) setSoundtrackUrl(data.url);
+          })
+          .catch(() => {});
+        continue;
       }
-    };
 
-    const handleMouseUp = () => {
-      isDraggingRulerRef.current = false;
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
+      if (isImg) {
+        setClips((prev) => [
+          ...prev,
+          {
+            id: tempId,
+            videoUrl: localBlobUrl,
+            previewUrl: localBlobUrl,
+            length: 5,
+            trim: 0,
+            transitionIn: prev.length > 0 ? "fade" : undefined,
+            filter: "none",
+            effect: "zoomIn",
+            fit: "cover",
+            volume: 0,
+            isImage: true,
+            uploading: true,
+          },
+        ]);
+        setSelectedClipId(tempId);
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+        const form = new FormData();
+        form.append("file", file);
+        form.append("type", "video");
+
+        fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+          .then(async (res) => {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+            setClips((prev) =>
+              prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false } : c))
+            );
+          })
+          .catch(() => {
+            setClips((prev) => prev.filter((c) => c.id !== tempId));
+          });
+      } else {
+        const probe = document.createElement("video");
+        probe.preload = "metadata";
+        probe.src = localBlobUrl;
+
+        const addVideoClip = (dur: number) => {
+          setClips((prev) => [
+            ...prev,
+            {
+              id: tempId,
+              videoUrl: localBlobUrl,
+              previewUrl: localBlobUrl,
+              length: dur,
+              trim: 0,
+              transitionIn: prev.length > 0 ? "fade" : undefined,
+              filter: "none",
+              effect: "none",
+              fit: "cover",
+              volume: 1,
+              isImage: false,
+              uploading: true,
+            },
+          ]);
+          setSelectedClipId(tempId);
+
+          const form = new FormData();
+          form.append("file", file);
+          form.append("type", "video");
+
+          fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+            .then(async (res) => {
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error);
+              setClips((prev) =>
+                prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false } : c))
+              );
+            })
+            .catch(() => {
+              setClips((prev) => prev.filter((c) => c.id !== tempId));
+            });
+        };
+
+        probe.onloadedmetadata = () => {
+          const dur = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
+          addVideoClip(dur);
+        };
+        probe.onerror = () => addVideoClip(5);
+      }
+    }
+
+    setUploadingMedia(false);
   }
 
-  function handleTimelineSeek(e: React.MouseEvent<HTMLDivElement>) {
-    updateSeekFromX(e.clientX);
-  }
-
-  // Submit Render
   async function handleRender() {
     if (clips.length === 0) {
       alert("Please add at least one video clip to the timeline.");
@@ -713,11 +818,12 @@ export function VideoEditorStudio({
           title,
           clips: clips.map((c) => ({
             ...c,
-            // Pass server videoUrl
             videoUrl: c.videoUrl,
           })),
           soundtrackUrl: soundtrackUrl.startsWith("blob:") ? undefined : (soundtrackUrl.trim() || undefined),
           soundtrackVolume,
+          soundtrackStart,
+          soundtrackFade,
           textOverlays,
           watermarkUrl: watermarkUrl.startsWith("blob:") ? undefined : (watermarkUrl.trim() || undefined),
           watermarkPosition,
@@ -725,7 +831,7 @@ export function VideoEditorStudio({
           watermarkScale,
           aspectRatio,
           resolution,
-          format: "mp4",
+          format: exportFormat,
         }),
       });
 
@@ -757,1136 +863,296 @@ export function VideoEditorStudio({
     } catch {}
   }
 
-  const aspectClass =
-    aspectRatio === "9:16"
-      ? "max-w-[280px] aspect-[9/16]"
-      : aspectRatio === "1:1"
-      ? "max-w-[360px] aspect-square"
-      : "max-w-[560px] aspect-video";
-
-  // Formatted current time string (00:00.0)
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    const ms = Math.floor((secs % 1) * 10);
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}.${ms}`;
-  };
-
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto p-3 lg:p-6 pb-20">
-      {/* Audio Element for live preview */}
+    <div className="flex flex-col h-[calc(100vh-64px)] w-full bg-bg-0 text-fg-0 overflow-hidden select-none">
+      {/* Invisible live audio element */}
       {soundtrackUrl && (
         <audio ref={audioPreviewRef} src={soundtrackUrl} preload="auto" />
       )}
 
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
-        <div>
+      {/* Top Studio Navbar */}
+      <div className="h-12 bg-bg-1 border-b border-line px-4 flex items-center justify-between shrink-0 z-30">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl lg:text-2xl font-bold text-fg-0">Interactive Video Editor</h1>
-            <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-accent/10 text-accent border border-accent/20">
-              Shotstack Engine
+            <Layers className="w-4 h-4 text-accent" />
+            <span className="font-bold text-sm tracking-tight hidden sm:inline">
+              Video Studio
             </span>
           </div>
-          <p className="text-xs text-fg-2 mt-1">
-            Real-time multi-track timeline • Trimming • Razor Split • Color Filters • Audio & Titles
-          </p>
+          <div className="h-4 w-[1px] bg-line hidden sm:block" />
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="text-xs font-medium bg-transparent border-none text-fg-0 hover:bg-bg-2/50 focus:bg-bg-2 px-2 py-1 rounded transition-colors truncate max-w-[180px] sm:max-w-[240px] outline-none"
+            title="Click to rename project"
+          />
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3 py-1.5 rounded-lg border border-line bg-bg-1 flex items-center gap-2 text-xs text-fg-1">
-            <Sparkles className="w-3.5 h-3.5 text-accent" />
-            <span>Credits:</span>
-            <strong className="text-fg-0">{userCredits !== null ? userCredits : "..."}</strong>
+        <div className="flex items-center gap-2.5">
+          {/* Draft indicator */}
+          {draftAvailable && (
+            <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300">
+              <Clock className="w-3 h-3 text-amber-400" />
+              <span>Unsaved Draft</span>
+              <button
+                type="button"
+                onClick={restoreDraft}
+                className="font-bold underline ml-1 hover:text-white"
+              >
+                Restore
+              </button>
+              <button type="button" onClick={discardDraft} className="ml-1 text-fg-3 hover:text-fg-1">
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* Credits Counter */}
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-bg-2 border border-line text-[11px] text-fg-2">
+            <Sparkles className="w-3 h-3 text-accent" />
+            <span>Credits: </span>
+            <span className="font-semibold text-fg-0 font-mono">
+              {userCredits !== null ? userCredits : "..."}
+            </span>
           </div>
+
+          {/* Export Action Button */}
           <Button
+            size="sm"
             onClick={handleRender}
             disabled={rendering || clips.length === 0}
-            className="flex items-center gap-2 shadow-sm font-semibold"
+            className="h-8 px-3.5 gap-1.5 text-xs font-semibold shadow-xs"
           >
             {rendering ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                Rendering Cloud Export...
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                Rendering...
               </>
             ) : (
               <>
-                <Download className="w-4 h-4" />
-                Render Video (3 Credits)
+                <Download className="w-3.5 h-3.5" />
+                Render {exportFormat.toUpperCase()}
               </>
             )}
           </Button>
         </div>
       </div>
 
-      {/* Top Workspace Grid: Preview (Left) + Inspector & Settings (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left / Center: Live Preview Stage */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="p-4 rounded-xl border border-line bg-bg-1 flex flex-col items-center justify-center relative">
-            <div className="w-full flex items-center justify-between pb-3 border-b border-line text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-fg-0">
-                  {activeEdit?.status === "COMPLETED" ? "Exported Cloud Result" : "Real-Time Preview"}
-                </span>
-                <span className="text-fg-3">({formatTime(currentTime)} / {formatTime(totalDuration)})</span>
-              </div>
-              <div className="flex items-center gap-1 font-mono text-[11px] text-fg-2">
-                <span>{aspectRatio}</span>
-                <span>•</span>
-                <span>{resolution.toUpperCase()}</span>
-              </div>
-            </div>
+      {/* Middle Workstation Area (Icon Rail + Drawer + Canvas + Inspector) */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Far-Left Vertical Icon Rail */}
+        <IconRail
+          activeTab={sidebarTab}
+          isOpen={isSidebarOpen}
+          onSelectTab={(tab) => {
+            if (sidebarTab === tab && isSidebarOpen) {
+              setIsSidebarOpen(false);
+            } else {
+              setSidebarTab(tab);
+              setIsSidebarOpen(true);
+            }
+          }}
+        />
 
-            {/* Canvas Video Screen */}
-            <div
-              className={`w-full ${aspectClass} bg-black rounded-lg overflow-hidden relative shadow-md flex items-center justify-center my-3`}
-            >
-              {activeEdit?.status === "COMPLETED" && activeEdit.videoUrl ? (
-                <video
-                  src={activeEdit.videoUrl}
-                  controls
-                  playsInline
-                  className="w-full h-full object-contain"
-                />
-              ) : activeClipInfo ? (
-                <div className="w-full h-full relative overflow-hidden flex items-center justify-center">
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted={activeClipInfo.volume === 0}
-                    style={{
-                      filter: CSS_FILTER_MAP[activeClipInfo.filter || "none"],
-                      objectFit: activeClipInfo.fit === "crop" ? "cover" : (activeClipInfo.fit || "cover"),
-                    }}
-                    className="w-full h-full transition-all duration-300"
-                  />
+        {/* Collapsible 280px Asset Drawer */}
+        <AssetDrawer
+          isOpen={isSidebarOpen && sidebarTab !== null}
+          activeTab={sidebarTab || "media"}
+          onClose={() => setIsSidebarOpen(false)}
+          availableVideos={availableVideos}
+          onAddClip={addClip}
+          onUploadMedia={processUploadedFiles}
+          uploadingMedia={uploadingMedia}
+          onRefreshAvailableVideos={fetchAvailableVideos}
+          soundtrackUrl={soundtrackUrl}
+          soundtrackVolume={soundtrackVolume}
+          soundtrackStart={soundtrackStart}
+          soundtrackFade={soundtrackFade}
+          onSetSoundtrack={setSoundtrackUrl}
+          onSetVolume={setSoundtrackVolume}
+          onSetStart={setSoundtrackStart}
+          onSetFade={setSoundtrackFade}
+          onUploadAudio={(file) => {
+            setUploadingAudio(true);
+            const form = new FormData();
+            form.append("file", file);
+            form.append("type", "audio");
+            fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+              .then(async (res) => {
+                const data = await res.json();
+                if (res.ok && data.url) setSoundtrackUrl(data.url);
+              })
+              .finally(() => setUploadingAudio(false));
+          }}
+          uploadingAudio={uploadingAudio}
+          onAddTextOverlay={(style) => addTextOverlay(style)}
+          onApplyTransition={(trans) => {
+            if (selectedClipId) {
+              setClips((prev) =>
+                prev.map((c) => (c.id === selectedClipId ? { ...c, transitionIn: trans } : c))
+              );
+            }
+          }}
+          watermarkUrl={watermarkUrl}
+          watermarkOpacity={watermarkOpacity}
+          watermarkScale={watermarkScale}
+          watermarkPosition={watermarkPosition}
+          onUploadWatermark={(file) => {
+            setUploadingWatermark(true);
+            const form = new FormData();
+            form.append("file", file);
+            form.append("type", "video");
+            fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
+              .then(async (res) => {
+                const data = await res.json();
+                if (res.ok && data.url) setWatermarkUrl(data.url);
+              })
+              .finally(() => setUploadingWatermark(false));
+          }}
+          onSetWatermarkOpacity={setWatermarkOpacity}
+          onSetWatermarkScale={setWatermarkScale}
+          onSetWatermarkPosition={setWatermarkPosition}
+          onRemoveWatermark={() => setWatermarkUrl("")}
+          uploadingWatermark={uploadingWatermark}
+          editHistory={editHistory}
+          activeEdit={activeEdit}
+          onSelectEdit={setActiveEdit}
+          onDeleteEdit={handleDeleteEdit}
+          onRefreshHistory={fetchEditHistory}
+        />
 
-                  {/* Active Text Overlays rendered on preview */}
-                  {activeTextOverlays.map((t) => (
-                    <div
-                      key={t.id}
-                      style={{ color: t.color }}
-                      className={`absolute px-4 py-1 text-center font-bold tracking-wide pointer-events-none transition-all z-20 ${
-                        t.position === "top"
-                          ? "top-4 left-1/2 -translate-x-1/2"
-                          : t.position === "bottom"
-                          ? "bottom-6 left-1/2 -translate-x-1/2"
-                          : "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                      } ${
-                        t.style === "block"
-                          ? "bg-black/75 rounded shadow-lg backdrop-blur-xs text-sm lg:text-base"
-                          : t.style === "future"
-                          ? "uppercase tracking-widest text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)] text-base font-mono"
-                          : "text-base lg:text-lg drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
-                      }`}
-                    >
-                      {t.text}
-                    </div>
-                  ))}
-
-                  {/* Brand Watermark Overlay */}
-                  {watermarkUrl && (
-                    <img
-                      src={watermarkUrl}
-                      alt="Watermark"
-                      style={{
-                        opacity: watermarkOpacity,
-                        width: `${watermarkScale * 100}%`,
-                      }}
-                      className={`absolute pointer-events-none z-30 m-3 ${
-                        watermarkPosition === "topRight"
-                          ? "top-0 right-0"
-                          : watermarkPosition === "topLeft"
-                          ? "top-0 left-0"
-                          : watermarkPosition === "bottomRight"
-                          ? "bottom-0 right-0"
-                          : watermarkPosition === "bottomLeft"
-                          ? "bottom-0 left-0"
-                          : "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                      }`}
-                    />
-                  )}
-                </div>
-              ) : (
-                <div className="text-center p-6 text-fg-3 text-xs space-y-2">
-                  <Film className="w-8 h-8 mx-auto opacity-30" />
-                  <p>Add video clips below to start previewing</p>
-                </div>
-              )}
-            </div>
-
-            {/* Transport Control Bar */}
-            <div className="w-full flex items-center justify-between pt-2 border-t border-line">
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="default"
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  disabled={clips.length === 0}
-                  className="h-8 px-3 gap-1.5 text-xs font-medium"
-                >
-                  {isPlaying ? (
-                    <>
-                      <Pause className="w-3.5 h-3.5 fill-current" />
-                      Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      Play
-                    </>
-                  )}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentTime(0)}
-                  className="px-2 py-1 text-xs text-fg-2 hover:text-fg-0 transition-colors"
-                >
-                  Rewind
-                </button>
-                <span className="font-mono text-xs font-semibold text-fg-1 ml-2">
-                  {formatTime(currentTime)}
-                </span>
-              </div>
-
-              {/* Razor Split Button */}
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={splitClipAtPlayhead}
-                  disabled={!activeClipInfo}
-                  className="h-8 gap-1 text-xs text-fg-1 hover:text-accent hover:border-accent"
-                  title="Split active clip at playhead position"
-                >
-                  <Scissors className="w-3.5 h-3.5" />
-                  Split Clip (Playhead)
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Inspector & Settings Tabs */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
-          {/* Settings Tabs */}
-          <div className="flex items-center border-b border-line text-xs font-medium">
-            <button
-              onClick={() => setActiveTab("timeline")}
-              className={`pb-2.5 px-3 border-b-2 transition-colors ${
-                activeTab === "timeline"
-                  ? "border-accent text-accent font-semibold"
-                  : "border-transparent text-fg-2 hover:text-fg-0"
-              }`}
-            >
-              Clip Inspector
-            </button>
-            <button
-              onClick={() => setActiveTab("watermark")}
-              className={`pb-2.5 px-3 border-b-2 transition-colors ${
-                activeTab === "watermark"
-                  ? "border-accent text-accent font-semibold"
-                  : "border-transparent text-fg-2 hover:text-fg-0"
-              }`}
-            >
-              Branding & Watermark
-            </button>
-            <button
-              onClick={() => setActiveTab("audio")}
-              className={`pb-2.5 px-3 border-b-2 transition-colors ${
-                activeTab === "audio"
-                  ? "border-accent text-accent font-semibold"
-                  : "border-transparent text-fg-2 hover:text-fg-0"
-              }`}
-            >
-              Soundtrack
-            </button>
-          </div>
-
-          {/* TAB 1: CLIP INSPECTOR */}
-          {activeTab === "timeline" && (
-            <div className="p-4 rounded-xl border border-line bg-bg-1 space-y-4 text-xs">
-              {selectedClip ? (
-                <>
-                  <div className="flex items-center justify-between pb-2 border-b border-line">
-                    <div className="flex items-center gap-2">
-                      <Sliders className="w-3.5 h-3.5 text-accent" />
-                      <span className="font-semibold text-fg-0">
-                        Clip Properties (
-                        {clips.findIndex((c) => c.id === selectedClip.id) + 1} of {clips.length})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => duplicateClip(selectedClip)}
-                        className="p-1 text-fg-2 hover:text-fg-0"
-                        title="Duplicate Clip"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeClip(selectedClip.id)}
-                        className="p-1 text-fg-2 hover:text-rose-500"
-                        title="Delete Clip"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Length & Trim Inputs */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Duration (Seconds)</Label>
-                      <Input
-                        type="number"
-                        min="0.5"
-                        max="60"
-                        step="0.5"
-                        value={selectedClip.length}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 1;
-                          setClips((prev) =>
-                            prev.map((c) => (c.id === selectedClip.id ? { ...c, length: val } : c))
-                          );
-                        }}
-                        className="text-xs mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Trim Offset / In-point (s)</Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        max="60"
-                        step="0.5"
-                        value={selectedClip.trim || 0}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
-                          setClips((prev) =>
-                            prev.map((c) => (c.id === selectedClip.id ? { ...c, trim: val } : c))
-                          );
-                        }}
-                        className="text-xs mt-1"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Filter & Effect */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Color Filter</Label>
-                      <select
-                        value={selectedClip.filter || "none"}
-                        onChange={(e) => {
-                          const val = e.target.value as FilterType;
-                          setClips((prev) =>
-                            prev.map((c) => (c.id === selectedClip.id ? { ...c, filter: val } : c))
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="none">None (Original)</option>
-                        <option value="greyscale">Greyscale (B&W)</option>
-                        <option value="sepia">Vintage Sepia</option>
-                        <option value="boost">Vibrant Boost</option>
-                        <option value="contrast">High Contrast</option>
-                        <option value="blur">Soft Blur</option>
-                        <option value="darken">Moody Darken</option>
-                        <option value="lighten">Brighten</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Ken Burns Motion Effect</Label>
-                      <select
-                        value={selectedClip.effect || "none"}
-                        onChange={(e) => {
-                          const val = e.target.value as MotionEffectType;
-                          setClips((prev) =>
-                            prev.map((c) => (c.id === selectedClip.id ? { ...c, effect: val } : c))
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="none">Static (None)</option>
-                        <option value="zoomIn">Cinematic Zoom In</option>
-                        <option value="zoomOut">Cinematic Zoom Out</option>
-                        <option value="slideLeftSlow">Slow Pan Left</option>
-                        <option value="slideRightSlow">Slow Pan Right</option>
-                        <option value="slideUpSlow">Slow Pan Up</option>
-                        <option value="slideDownSlow">Slow Pan Down</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Transitions In & Out */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Transition In</Label>
-                      <select
-                        value={selectedClip.transitionIn || "none"}
-                        onChange={(e) => {
-                          const val = e.target.value === "none" ? undefined : (e.target.value as any);
-                          setClips((prev) =>
-                            prev.map((c) =>
-                              c.id === selectedClip.id ? { ...c, transitionIn: val } : c
-                            )
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="none">Cut (None)</option>
-                        <option value="fade">Fade In</option>
-                        <option value="wipeLeft">Wipe Left</option>
-                        <option value="wipeRight">Wipe Right</option>
-                        <option value="slideLeft">Slide Left</option>
-                        <option value="slideRight">Slide Right</option>
-                        <option value="slideUp">Slide Up</option>
-                        <option value="carouselLeft">Carousel Left</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Fit Mode</Label>
-                      <select
-                        value={selectedClip.fit || "cover"}
-                        onChange={(e) => {
-                          const val = e.target.value as any;
-                          setClips((prev) =>
-                            prev.map((c) => (c.id === selectedClip.id ? { ...c, fit: val } : c))
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="cover">Cover (Fill & Crop)</option>
-                        <option value="contain">Contain (Letterbox)</option>
-                        <option value="crop">Crop</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Clip Audio Volume */}
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] text-fg-2">
-                      <span>Clip Audio Volume</span>
-                      <span>{Math.round((selectedClip.volume ?? 1) * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={selectedClip.volume ?? 1}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setClips((prev) =>
-                          prev.map((c) => (c.id === selectedClip.id ? { ...c, volume: val } : c))
-                        );
-                      }}
-                      className="w-full mt-1.5"
-                    />
-                  </div>
-                </>
-              ) : selectedText ? (
-                /* TEXT OVERLAY INSPECTOR */
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-line">
-                    <span className="font-semibold text-fg-0">Title Overlay Settings</span>
-                    <button
-                      type="button"
-                      onClick={() => removeTextOverlay(selectedText.id)}
-                      className="p-1 text-fg-2 hover:text-rose-500"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div>
-                    <Label className="text-[11px] text-fg-2">Overlay Text</Label>
-                    <Input
-                      value={selectedText.text}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setTextOverlays((prev) =>
-                          prev.map((t) => (t.id === selectedText.id ? { ...t, text: val } : t))
-                        );
-                      }}
-                      className="text-xs mt-1"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Start Time (s)</Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        max="120"
-                        step="0.5"
-                        value={selectedText.start}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
-                          setTextOverlays((prev) =>
-                            prev.map((t) => (t.id === selectedText.id ? { ...t, start: val } : t))
-                          );
-                        }}
-                        className="text-xs mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Duration (s)</Label>
-                      <Input
-                        type="number"
-                        min="0.5"
-                        max="30"
-                        step="0.5"
-                        value={selectedText.length}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 1;
-                          setTextOverlays((prev) =>
-                            prev.map((t) => (t.id === selectedText.id ? { ...t, length: val } : t))
-                          );
-                        }}
-                        className="text-xs mt-1"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Position</Label>
-                      <select
-                        value={selectedText.position}
-                        onChange={(e) => {
-                          const val = e.target.value as any;
-                          setTextOverlays((prev) =>
-                            prev.map((t) => (t.id === selectedText.id ? { ...t, position: val } : t))
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="top">Top</option>
-                        <option value="center">Center</option>
-                        <option value="bottom">Bottom (Lower Third)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label className="text-[11px] text-fg-2">Title Style</Label>
-                      <select
-                        value={selectedText.style}
-                        onChange={(e) => {
-                          const val = e.target.value as any;
-                          setTextOverlays((prev) =>
-                            prev.map((t) => (t.id === selectedText.id ? { ...t, style: val } : t))
-                          );
-                        }}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                      >
-                        <option value="minimal">Minimal Clean</option>
-                        <option value="block">Black Box Pill</option>
-                        <option value="future">Futuristic Cyber</option>
-                        <option value="marker">Marker Highlighter</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="py-8 text-center text-fg-3 space-y-1">
-                  <Film className="w-6 h-6 mx-auto opacity-40" />
-                  <p>Click any clip or text block on the timeline below to inspect and customize it.</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: BRANDING & WATERMARK */}
-          {activeTab === "watermark" && (
-            <div className="p-4 rounded-xl border border-line bg-bg-1 space-y-4 text-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-line">
-                <span className="font-semibold text-fg-0">Brand Watermark / Logo</span>
-                {watermarkUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setWatermarkUrl("")}
-                    className="text-rose-500 hover:underline text-[11px]"
-                  >
-                    Remove Logo
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <input
-                  ref={watermarkInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => handleFileUpload(e, "watermark")}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={uploadingWatermark}
-                  onClick={() => watermarkInputRef.current?.click()}
-                  className="w-full gap-2 text-xs"
-                >
-                  <Upload className={`w-3.5 h-3.5 ${uploadingWatermark ? "animate-spin" : ""}`} />
-                  {uploadingWatermark ? "Uploading PNG..." : "Upload Logo (PNG with transparency)"}
-                </Button>
-              </div>
-
-              {watermarkUrl && (
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <Label className="text-[11px] text-fg-2">Position</Label>
-                    <select
-                      value={watermarkPosition}
-                      onChange={(e) => setWatermarkPosition(e.target.value as any)}
-                      className="w-full mt-1 px-2.5 py-1.5 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                    >
-                      <option value="topRight">Top Right</option>
-                      <option value="topLeft">Top Left</option>
-                      <option value="bottomRight">Bottom Right</option>
-                      <option value="bottomLeft">Bottom Left</option>
-                      <option value="center">Center Watermark</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] text-fg-2">
-                      <span>Opacity</span>
-                      <span>{Math.round(watermarkOpacity * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1"
-                      step="0.05"
-                      value={watermarkOpacity}
-                      onChange={(e) => setWatermarkOpacity(Number(e.target.value))}
-                      className="w-full mt-1.5"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 3: SOUNDTRACK */}
-          {activeTab === "audio" && (
-            <div className="p-4 rounded-xl border border-line bg-bg-1 space-y-4 text-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-line">
-                <span className="font-semibold text-fg-0">Background Audio / Soundtrack</span>
-                {soundtrackUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setSoundtrackUrl("")}
-                    className="text-rose-500 hover:underline text-[11px]"
-                  >
-                    Clear Audio
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <input
-                  ref={audioInputRef}
-                  type="file"
-                  accept="audio/mp3,audio/wav,audio/m4a"
-                  onChange={(e) => handleFileUpload(e, "audio")}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={uploadingAudio}
-                  onClick={() => audioInputRef.current?.click()}
-                  className="w-full gap-2 text-xs"
-                >
-                  <Upload className={`w-3.5 h-3.5 ${uploadingAudio ? "animate-spin" : ""}`} />
-                  {uploadingAudio ? "Uploading..." : "Upload Audio File (MP3 / WAV)"}
-                </Button>
-              </div>
-
-              <div>
-                <Label className="text-[11px] text-fg-2">Or Audio URL</Label>
-                <Input
-                  value={soundtrackUrl}
-                  onChange={(e) => setSoundtrackUrl(e.target.value)}
-                  placeholder="https://example.com/soundtrack.mp3"
-                  className="text-xs mt-1"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between text-[11px] text-fg-2">
-                  <span>Soundtrack Volume</span>
-                  <span>{Math.round(soundtrackVolume * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={soundtrackVolume}
-                  onChange={(e) => setSoundtrackVolume(Number(e.target.value))}
-                  className="w-full mt-1.5"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Project Details Box */}
-          <div className="p-4 rounded-xl border border-line bg-bg-1 space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[11px] text-fg-2">Project Title</Label>
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="text-xs mt-1"
-                />
-              </div>
-              <div>
-                <Label className="text-[11px] text-fg-2">Aspect Ratio</Label>
-                <select
-                  value={aspectRatio}
-                  onChange={(e) => setAspectRatio(e.target.value as any)}
-                  className="w-full mt-1 px-2.5 py-2 rounded border border-line bg-bg-2 text-fg-0 text-xs"
-                >
-                  <option value="16:9">16:9 Landscape (YouTube)</option>
-                  <option value="9:16">9:16 Vertical (TikTok/Reels)</option>
-                  <option value="1:1">1:1 Square (Instagram)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ------------------------------------------------------------- */}
-      {/* BOTTOM SECTION: MULTI-TRACK HORIZONTAL TIMELINE WORKSPACE */}
-      {/* ------------------------------------------------------------- */}
-      <div className="p-4 lg:p-5 rounded-xl border border-line bg-bg-1 space-y-4 shadow-sm">
-        {/* Timeline Top Control Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-fg-0">
-              <Layers className="w-4 h-4 text-accent" />
-              <span>Multi-Track Timeline</span>
-            </div>
-            <span className="text-[11px] text-fg-3">
-              ({clips.length} clips • {totalDuration.toFixed(1)}s total)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Add Title Button */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={addTextOverlay}
-              className="h-7 text-[11px] gap-1 px-2.5"
-            >
-              <Type className="w-3 h-3 text-accent" />
-              Add Title
-            </Button>
-
-            {/* Split Playhead */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={splitClipAtPlayhead}
-              disabled={!activeClipInfo}
-              className="h-7 text-[11px] gap-1 px-2.5"
-            >
-              <Scissors className="w-3 h-3 text-accent" />
-              Split
-            </Button>
-
-            {/* Timeline Zoom Controls */}
-            <div className="flex items-center gap-1 border-l border-line pl-2 ml-1">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(12, z - 4))}
-                className="p-1 text-fg-2 hover:text-fg-0 rounded"
-                title="Zoom Out Timeline"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[10px] font-mono text-fg-3 w-8 text-center">{zoom}px</span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(60, z + 6))}
-                className="p-1 text-fg-2 hover:text-fg-0 rounded"
-                title="Zoom In Timeline"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* The Horizontal Timeline Canvas Scroll Area */}
-        <div className="overflow-x-auto pb-4 pt-1">
-          <div
-            className="relative select-none min-w-[700px]"
-            style={{ width: `${Math.max(700, totalDuration * zoom + 120)}px` }}
-          >
-            {/* Playhead Needle Bar */}
-            <div
-              style={{ left: `${currentTime * zoom}px` }}
-              className="absolute top-0 bottom-0 w-[2px] bg-accent z-30 pointer-events-none transition-none shadow-[0_0_8px_rgba(var(--accent-rgb),0.8)]"
-            >
-              <div className="w-3 h-3.5 -ml-[5px] bg-accent rounded-b flex items-center justify-center shadow">
-                <div className="w-1 h-1 bg-white rounded-full" />
-              </div>
-            </div>
-
-            {/* Time Ruler (Seconds Marking) */}
-            <div
-              ref={timelineRulerRef}
-              onMouseDown={handleRulerMouseDown}
-              className="h-7 border-b border-line flex items-end cursor-pointer relative bg-bg-2/40 rounded-t"
-            >
-              {Array.from({ length: Math.ceil(totalDuration) + 5 }).map((_, sec) => (
-                <div
-                  key={sec}
-                  style={{ left: `${sec * zoom}px` }}
-                  className="absolute bottom-0 flex flex-col items-start pointer-events-none"
-                >
-                  <div className={`w-[1px] bg-line ${sec % 5 === 0 ? "h-3" : "h-1.5"}`} />
-                  {sec % 2 === 0 && (
-                    <span className="text-[9px] font-mono text-fg-3 -ml-2 -mt-0.5">
-                      {sec}s
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* TRACK 1: Text & Titles Track */}
-            <div className="h-10 border-b border-line/60 relative bg-bg-2/20 flex items-center my-1 rounded">
-              <div className="absolute left-1 text-[10px] font-semibold text-fg-3 uppercase tracking-wider px-1 bg-bg-1/80 rounded z-10 pointer-events-none">
-                Titles
-              </div>
-              {textOverlays.map((t) => {
-                const isSelected = selectedTextId === t.id;
-                return (
-                  <div
-                    key={t.id}
-                    onClick={() => {
-                      setSelectedTextId(t.id);
-                      setSelectedClipId(null);
-                      setActiveTab("timeline");
-                    }}
-                    style={{
-                      left: `${t.start * zoom}px`,
-                      width: `${t.length * zoom}px`,
-                    }}
-                    className={`absolute h-7 rounded px-2 text-[11px] font-medium flex items-center justify-between cursor-pointer border shadow-xs transition-all overflow-hidden truncate ${
-                      isSelected
-                        ? "bg-amber-500/20 border-amber-500 text-amber-300"
-                        : "bg-amber-500/10 border-amber-500/30 text-fg-1 hover:border-amber-500/60"
-                    }`}
-                  >
-                    <span className="truncate font-semibold">{t.text}</span>
-                    <span className="text-[9px] font-mono opacity-60 ml-1">{t.length}s</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* TRACK 2: Video Clips Track */}
-            <div className="h-16 border-b border-line/60 relative bg-bg-2/30 flex items-center my-1 rounded">
-              <div className="absolute left-1 text-[10px] font-semibold text-fg-3 uppercase tracking-wider px-1 bg-bg-1/80 rounded z-10 pointer-events-none">
-                Video
-              </div>
-              {clipsWithTiming.map((clip, idx) => {
-                const isSelected = selectedClipId === clip.id;
-                const isActive = activeClipInfo?.id === clip.id;
-
-                return (
-                  <div
-                    key={clip.id}
-                    onClick={() => {
-                      setSelectedClipId(clip.id);
-                      setSelectedTextId(null);
-                      setActiveTab("timeline");
-                    }}
-                    style={{
-                      left: `${clip.start * zoom}px`,
-                      width: `${clip.length * zoom}px`,
-                    }}
-                    className={`absolute h-13 rounded-md px-2 flex flex-col justify-between cursor-pointer border shadow-sm transition-all overflow-hidden ${
-                      isSelected
-                        ? "bg-accent/20 border-accent ring-2 ring-accent/30"
-                        : isActive
-                        ? "bg-bg-2 border-accent/40"
-                        : "bg-bg-2 border-line hover:border-fg-3"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-1 overflow-hidden">
-                        <span className="w-4 h-4 rounded-full bg-accent/20 text-accent font-bold text-[9px] flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-[11px] font-mono font-medium text-fg-0 truncate">
-                          Clip #{idx + 1}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-0.5">
-                        {idx > 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              moveClip(idx, "left");
-                            }}
-                            className="p-0.5 text-fg-3 hover:text-fg-0"
-                            title="Move Left"
-                          >
-                            <ArrowLeft className="w-2.5 h-2.5" />
-                          </button>
-                        )}
-                        {idx < clips.length - 1 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              moveClip(idx, "right");
-                            }}
-                            className="p-0.5 text-fg-3 hover:text-fg-0"
-                            title="Move Right"
-                          >
-                            <ArrowRight className="w-2.5 h-2.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pb-1 text-[10px] text-fg-3 font-mono">
-                      <span>{clip.length}s</span>
-                      {clip.uploading && (
-                        <span className="text-amber-400 text-[9px] animate-pulse">☁ Uploading...</span>
-                      )}
-                      {clip.filter && clip.filter !== "none" && (
-                        <span className="text-accent text-[9px] capitalize">{clip.filter}</span>
-                      )}
-                      {clip.transitionIn && (
-                        <span className="text-amber-400 text-[9px]">⚡ {clip.transitionIn}</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* TRACK 3: Audio Soundtrack Track */}
-            <div className="h-9 relative bg-bg-2/20 flex items-center my-1 rounded">
-              <div className="absolute left-1 text-[10px] font-semibold text-fg-3 uppercase tracking-wider px-1 bg-bg-1/80 rounded z-10 pointer-events-none">
-                Audio
-              </div>
-              {soundtrackUrl && (
-                <div
-                  onClick={() => setActiveTab("audio")}
-                  style={{
-                    left: "0px",
-                    width: `${totalDuration * zoom}px`,
-                  }}
-                  className="absolute h-7 rounded px-2 text-[11px] font-medium flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 cursor-pointer hover:border-emerald-500"
-                >
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Music className="w-3 h-3" />
-                    <span className="truncate">Soundtrack ({Math.round(soundtrackVolume * 100)}%)</span>
-                  </div>
-                  <span className="text-[9px] font-mono">Loop</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Clip Ingestion Quick Bar */}
-        <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-line">
-          <input
-            ref={videoInputRef}
-            type="file"
-            accept="video/mp4,video/quicktime,video/webm"
-            onChange={(e) => handleFileUpload(e, "video")}
-            className="hidden"
+        {/* Center: Canvas Viewport & Transport Bar */}
+        <div className="flex-1 flex flex-col overflow-hidden bg-bg-0 relative">
+          <PreviewCanvas
+            aspectRatio={aspectRatio}
+            resolution={resolution}
+            currentTime={currentTime}
+            totalDuration={totalDuration}
+            activeClipInfo={activeClipInfo}
+            activeTextOverlays={activeTextOverlays}
+            watermarkUrl={watermarkUrl}
+            watermarkPosition={watermarkPosition}
+            watermarkOpacity={watermarkOpacity}
+            watermarkScale={watermarkScale}
+            activeEdit={activeEdit}
+            activeSlot={activeSlot}
+            videoSlotARef={videoSlotARef}
+            videoSlotBRef={videoSlotBRef}
+            isPlaying={isPlaying}
+            selectedText={selectedText}
+            onSelectText={(id) => {
+              setSelectedTextId(id);
+              setSelectedClipId(null);
+            }}
+            onUpdateTextPosition={(id, x, y) => {
+              setTextOverlays((prev) =>
+                prev.map((t) => (t.id === id ? { ...t, x, y } : t))
+              );
+            }}
+            onUpdateTextScale={(id, scale) => {
+              setTextOverlays((prev) =>
+                prev.map((t) => (t.id === id ? { ...t, scale } : t))
+              );
+            }}
           />
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={uploadingVideo}
-            onClick={() => videoInputRef.current?.click()}
-            className="shrink-0 text-xs"
-          >
-            <Upload className={`w-3.5 h-3.5 mr-1 ${uploadingVideo ? "animate-spin" : ""}`} />
-            {uploadingVideo ? "Uploading..." : "Upload Video Clip"}
-          </Button>
 
-          <div className="flex gap-2 flex-1">
-            <Input
-              placeholder="Or paste direct video URL (MP4, WebM)..."
-              value={customClipUrl}
-              onChange={(e) => setCustomClipUrl(e.target.value)}
-              className="text-xs"
-            />
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={() => {
-                if (customClipUrl.trim()) {
-                  const url = customClipUrl.trim();
-                  const probe = document.createElement("video");
-                  probe.preload = "metadata";
-                  probe.src = url;
-                  probe.onloadedmetadata = () => {
-                    const dur = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
-                    addClip(url, dur);
-                  };
-                  probe.onerror = () => {
-                    addClip(url, 5);
-                  };
-                  setCustomClipUrl("");
-                }
-              }}
-              className="text-xs"
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Add
-            </Button>
-          </div>
+          <CanvasTransportBar
+            isPlaying={isPlaying}
+            onTogglePlay={() => setIsPlaying(!isPlaying)}
+            onRewind={() => setCurrentTime(0)}
+            currentTime={currentTime}
+            totalDuration={totalDuration}
+            canSplit={!!activeClipInfo}
+            onSplit={splitClipAtPlayhead}
+            canDelete={!!selectedClipId || !!selectedTextId}
+            onDelete={() => {
+              if (selectedClipId) removeClip(selectedClipId);
+              if (selectedTextId) removeTextOverlay(selectedTextId);
+            }}
+            zoom={zoom}
+            onZoomIn={() => setZoom((z) => Math.min(60, z + 6))}
+            onZoomOut={() => setZoom((z) => Math.max(12, z - 4))}
+          />
         </div>
+
+        {/* Right Dynamic Contextual Inspector */}
+        <ContextualInspector
+          isOpen={isInspectorOpen}
+          onToggleOpen={() => setIsInspectorOpen(!isInspectorOpen)}
+          selectedClip={selectedClip}
+          selectedText={selectedText}
+          title={title}
+          onChangeTitle={setTitle}
+          aspectRatio={aspectRatio}
+          onChangeAspectRatio={setAspectRatio}
+          exportFormat={exportFormat}
+          onChangeExportFormat={setExportFormat}
+          resolution={resolution}
+          onChangeResolution={setResolution}
+          userCredits={userCredits}
+          onUpdateClip={(id, updates) => {
+            setClips((prev) =>
+              prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
+            );
+          }}
+          onDuplicateClip={duplicateClip}
+          onRemoveClip={removeClip}
+          onUpdateText={(id, updates) => {
+            setTextOverlays((prev) =>
+              prev.map((t) => (t.id === id ? { ...t, ...updates } : t))
+            );
+          }}
+          onRemoveText={removeTextOverlay}
+          onDeselect={() => {
+            setSelectedClipId(null);
+            setSelectedTextId(null);
+          }}
+        />
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* GALLERIES: AI Video Library & Cloud Render History */}
-      {/* ------------------------------------------------------------- */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Generated AI Videos to Add */}
-        <div className="p-5 rounded-xl border border-line bg-bg-1 space-y-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-accent" />
-            <h3 className="text-sm font-semibold text-fg-0">Add From AI Generation Gallery</h3>
-          </div>
-          <p className="text-xs text-fg-3">Click any generated clip below to append it to your timeline:</p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
-            {availableVideos.length === 0 ? (
-              <p className="text-xs text-fg-3 col-span-3">No generated AI videos found.</p>
-            ) : (
-              availableVideos.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => {
-                    const probe = document.createElement("video");
-                    probe.preload = "metadata";
-                    probe.src = v.url;
-                    probe.onloadedmetadata = () => {
-                      const dur = Math.max(1, Math.round((probe.duration || 5) * 10) / 10);
-                      addClip(v.url, dur);
-                    };
-                    probe.onerror = () => {
-                      addClip(v.url, 5);
-                    };
-                  }}
-                  className="group relative rounded-lg overflow-hidden border border-line hover:border-accent aspect-video bg-black flex items-center justify-center transition-all text-left"
-                >
-                  <video src={v.url} className="w-full h-full object-cover" muted />
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-semibold gap-1">
-                    <Plus className="w-4 h-4" />
-                    Add
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Edit History Gallery */}
-        <div className="p-5 rounded-xl border border-line bg-bg-1 space-y-3">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-accent" />
-            <h3 className="text-sm font-semibold text-fg-0">Your Exported Videos ({editHistory.length})</h3>
-          </div>
-          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-            {editHistory.length === 0 ? (
-              <p className="text-xs text-fg-3">No video edits exported yet.</p>
-            ) : (
-              editHistory.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => setActiveEdit(item)}
-                  className={`p-2.5 rounded-lg border cursor-pointer transition-all flex items-center justify-between text-xs ${
-                    activeEdit?.id === item.id
-                      ? "border-accent bg-accent/5"
-                      : "border-line bg-bg-2/30 hover:border-fg-3"
-                  }`}
-                >
-                  <div className="truncate max-w-[200px]">
-                    <div className="font-medium text-fg-0 truncate">{item.title}</div>
-                    <div className="text-[10px] text-fg-3 mt-0.5">
-                      {item.aspectRatio} • {new Date(item.createdAt).toLocaleDateString()}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                        item.status === "COMPLETED"
-                          ? "bg-emerald-500/10 text-emerald-500"
-                          : item.status === "FAILED"
-                          ? "bg-rose-500/10 text-rose-500"
-                          : "bg-amber-500/10 text-amber-500 animate-pulse"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-
-                    {item.status === "COMPLETED" && item.videoUrl && (
-                      <a
-                        href={item.videoUrl}
-                        download
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="p-1 text-fg-2 hover:text-accent"
-                        title="Download MP4"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteEdit(item.id);
-                      }}
-                      className="p-1 text-fg-3 hover:text-rose-500 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+      {/* Bottom Full-Width Multi-Track Timeline */}
+      <TimelineWorkspace
+        clips={clips}
+        clipsWithTiming={clipsWithTiming}
+        textOverlays={textOverlays}
+        soundtrackUrl={soundtrackUrl}
+        soundtrackVolume={soundtrackVolume}
+        soundtrackStart={soundtrackStart}
+        soundtrackFade={soundtrackFade}
+        currentTime={currentTime}
+        totalDuration={totalDuration}
+        zoom={zoom}
+        onSetZoom={setZoom}
+        selectedClipId={selectedClipId}
+        selectedTextId={selectedTextId}
+        activeClipInfo={activeClipInfo}
+        onSelectClip={(id) => {
+          setSelectedClipId(id);
+          setSelectedTextId(null);
+        }}
+        onSelectText={(id) => {
+          setSelectedTextId(id);
+          setSelectedClipId(null);
+        }}
+        onSeek={setCurrentTime}
+        onSplitClip={splitClipAtPlayhead}
+        onDuplicateClip={duplicateClip}
+        onMoveClip={moveClip}
+        onAddTextOverlay={() => addTextOverlay("minimal")}
+        onOpenMediaDrawer={() => {
+          setSidebarTab("media");
+          setIsSidebarOpen(true);
+        }}
+        onClipTrimDrag={handleClipTrimDrag}
+        onDropFiles={processUploadedFiles}
+        onSetTransitionBetween={(idx, transition) => {
+          if (idx >= 0 && idx < clips.length - 1) {
+            setClips((prev) =>
+              prev.map((c, i) => (i === idx + 1 ? { ...c, transitionIn: transition === "none" ? undefined : transition } : c))
+            );
+          }
+        }}
+      />
     </div>
   );
 }
