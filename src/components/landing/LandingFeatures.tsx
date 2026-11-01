@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   MessageSquare,
   Wand2,
   Video,
   Maximize2,
-  Globe,
-  ArrowRight,
-  CheckCircle2,
   Sparkles,
   Smartphone,
-  ExternalLink
+  ExternalLink,
+  ArrowRight,
+  Languages,
+  Layers,
+  Cpu,
+  CheckCircle2
 } from "lucide-react";
 
 function GooglePlayIcon({ className = "w-4 h-4" }: { className?: string }) {
@@ -39,83 +42,98 @@ function GooglePlayIcon({ className = "w-4 h-4" }: { className?: string }) {
 
 export function LandingFeatures() {
   return (
-    <section id="features" className="py-24 relative">
+    <section id="features" className="py-20 sm:py-28 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
+        <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-18">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-line bg-bg-1 text-fg-2 text-[12px] font-semibold mb-4 shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-accent" />
-            <span>Versatile Multi-Purpose AI Platform</span>
+            <span>Unified Creative Ecosystem</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-fg-0 tracking-tight mb-5">
-            Smart Chat, Regional Languages &amp; Creative Studio
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-fg-0 tracking-tight mb-4">
+            Conversational Intelligence meets Creative Studio
           </h2>
           <p className="text-fg-2 text-base sm:text-lg leading-relaxed">
-            More than just an image editor. Yumpass AI brings together intelligent conversational chat in Assamese and English, document comprehension, generative visuals, and cinematic video in one unified ecosystem.
+            Eliminate fractured subscriptions. Yumpass AI bridges intelligent conversational chat in Assamese &amp; English, document analysis, and cinematic generation into one fast workspace.
           </p>
         </div>
 
         {/* Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
           {/* Card 1: Flagship Multilingual AI Chat & Assamese (Span 2 on lg) */}
-          <div className="lg:col-span-2 bg-bg-1 border border-line rounded-3xl p-8 sm:p-10 flex flex-col justify-between hover:border-accent/50 transition-all duration-300 group shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none group-hover:bg-accent/20 transition-all" />
-            <div className="relative z-10">
-              <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent mb-6 group-hover:scale-105 transition-transform shadow-sm">
-                <MessageSquare className="w-7 h-7" />
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.4 }}
+            className="lg:col-span-2 bg-bg-1/90 border border-line rounded-3xl p-6 sm:p-9 flex flex-col justify-between hover:border-accent/40 transition-all duration-300 shadow-sm relative overflow-hidden group"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-4 mb-6">
+                <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shadow-sm">
+                  <MessageSquare className="w-6 h-6" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent px-2.5 py-1 rounded-md bg-accent/10 border border-accent/20">
+                    Conversational AI
+                  </span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400 px-2.5 py-1 rounded-md bg-purple-500/10 border border-purple-500/20">
+                    অসমীয়া Assamese
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-accent px-2.5 py-0.5 rounded-md bg-accent/10 border border-accent/20">
-                  Conversational Copilot
-                </span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400 px-2.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20">
-                  অসমীয়া Assamese
-                </span>
-              </div>
-
-              <h3 className="text-2xl sm:text-3xl font-black text-fg-0 tracking-tight mb-4">
-                Multilingual AI Chat &amp; Vision (with Native Assamese)
+              <h3 className="text-2xl sm:text-3xl font-black text-fg-0 tracking-tight mb-3">
+                Native Assamese (অসমীয়া) &amp; Multilingual AI Assistant
               </h3>
 
-              <p className="text-fg-2 text-[15px] leading-relaxed max-w-2xl mb-8">
-                Ask questions, brainstorm concepts, analyze uploaded photos, and summarize complex PDF documents. With native support for <strong>Assamese (অসমীয়া)</strong> as well as English, converse naturally in your regional language with zero translation barriers.
+              <p className="text-fg-2 text-[14px] sm:text-[15px] leading-relaxed max-w-2xl mb-6">
+                Ask questions, draft regional documents, analyze uploaded PDFs, and converse naturally without translation degradation. Seamlessly switch between Assamese and English within the same conversation.
               </p>
 
-              {/* Feature bullet list */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-8">
-                {[
-                  "Natural Conversational Chat in Assamese & English",
-                  "Document, PDF & Image Vision Analysis",
-                  "Content Drafting, Translation & Summarization",
-                  "Multi-Turn Contextual Memory & Knowledge Bases",
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-[14px] text-fg-1">
-                    <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                    <span>{item}</span>
+              {/* Realistic Interactive UI preview snippet */}
+              <div className="bg-bg-0/70 border border-line rounded-2xl p-4 mb-6 space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] text-fg-3 border-b border-line/60 pb-2">
+                  <div className="flex items-center gap-1.5 font-medium text-fg-2">
+                    <Languages className="w-3.5 h-3.5 text-accent" />
+                    <span>Real-time Language Fidelity</span>
                   </div>
-                ))}
+                  <span className="font-mono text-emerald-400">Zero Translation Artifacts</span>
+                </div>
+                <div className="text-[13px] text-fg-1 leading-relaxed bg-bg-1/60 p-3 rounded-xl border border-line/40">
+                  <span className="font-semibold text-accent">User: </span>
+                  &quot;অসমৰ চাহ উদ্যোগ আৰু পৰ্যটনৰ বিকাশ সম্পৰ্কে এটি বিস্তৃত টোকা প্ৰস্তুত কৰক।&quot;
+                </div>
+                <div className="text-[12px] text-fg-2 leading-relaxed pl-2 border-l-2 border-accent">
+                  AI understands cultural idioms, regional geography, and Assamese linguistic nuances with context retention.
+                </div>
               </div>
             </div>
 
-            <div className="relative z-10 pt-5 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex items-center justify-between">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 text-accent text-[14px] font-bold hover:underline"
+                className="inline-flex items-center gap-2 text-accent text-[13px] sm:text-[14px] font-bold hover:underline"
               >
-                <span>Try AI Chat Free</span>
+                <span>Experience Assamese Chat</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <span className="text-[12px] font-mono text-fg-3">Powered by Gemini &amp; Claude</span>
+              <span className="text-[11px] font-mono text-fg-3">Free 10 Daily Credits</span>
             </div>
-          </div>
+          </motion.div>
 
           {/* Card 2: AI Image Studio */}
-          <div id="image-studio" className="bg-bg-1 border border-line rounded-3xl p-8 sm:p-10 flex flex-col justify-between hover:border-purple-500/50 transition-all duration-300 group shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-purple-500/20 transition-all" />
-            <div className="relative z-10">
-              <div className="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 mb-6 group-hover:scale-105 transition-transform shadow-sm">
-                <Wand2 className="w-7 h-7" />
+          <motion.div
+            id="image-studio"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.4, delay: 0.05 }}
+            className="bg-bg-1/90 border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-purple-500/40 transition-all duration-300 shadow-sm relative overflow-hidden group"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 mb-6 shadow-sm">
+                <Wand2 className="w-6 h-6" />
               </div>
 
               <div className="flex items-center gap-2 mb-2">
@@ -124,45 +142,51 @@ export function LandingFeatures() {
                 </span>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-3">
-                AI Image Studio &amp; Smart Inpainting
+              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-2.5">
+                AI Image Studio &amp; Inpainting
               </h3>
 
               <p className="text-fg-2 text-[14px] leading-relaxed mb-6">
-                Turn thoughts into photorealistic imagery using Flux Ultra and Gemini. Edit photos with precision generative inpainting, outpainting, and selective object eraser.
+                Photorealistic imagery with Flux Ultra and Gemini. Use brush-based inpainting to replace unwanted objects or adjust lighting seamlessly.
               </p>
 
-              <div className="space-y-2.5 mb-6">
+              <div className="space-y-2 mb-6">
                 {[
-                  "Text-to-Image with 50+ Style Presets",
-                  "Brush-Based Generative Inpainting",
-                  "Object Erase & Background Replacement",
+                  "50+ Curated Artistic Style Presets",
+                  "Brush Inpainting & Generative Erase",
+                  "Precise Aspect Ratios (16:9, 1:1, 9:16)",
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-[13px] text-fg-1">
-                    <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
+                  <div key={idx} className="flex items-center gap-2 text-[13px] text-fg-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="relative z-10 pt-5 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex items-center justify-between">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 text-purple-400 text-[14px] font-bold hover:underline"
+                className="inline-flex items-center gap-2 text-purple-400 text-[13px] font-bold hover:underline"
               >
-                <span>Open Image Studio</span>
+                <span>Explore Image Studio</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Card 3: Cinematic AI Video Studio */}
-          <div id="video-studio" className="bg-bg-1 border border-line rounded-3xl p-8 sm:p-10 flex flex-col justify-between hover:border-pink-500/50 transition-all duration-300 group shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-pink-500/20 transition-all" />
-            <div className="relative z-10">
-              <div className="w-14 h-14 rounded-2xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-6 group-hover:scale-105 transition-transform shadow-sm">
-                <Video className="w-7 h-7" />
+          {/* Card 3: Cinematic Video Studio */}
+          <motion.div
+            id="video-studio"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.4, delay: 0.1 }}
+            className="bg-bg-1/90 border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-pink-500/40 transition-all duration-300 shadow-sm relative overflow-hidden group"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-2xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-6 shadow-sm">
+                <Video className="w-6 h-6" />
               </div>
 
               <div className="flex items-center gap-2 mb-2">
@@ -171,92 +195,103 @@ export function LandingFeatures() {
                 </span>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-3">
+              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-2.5">
                 Cinematic AI Video Generation
               </h3>
 
               <p className="text-fg-2 text-[14px] leading-relaxed mb-6">
-                Transform still images and text prompts into fluid, cinematic video sequences with camera pan, zoom, dynamic lighting, and format presets for YouTube, Reels, and Shorts.
+                Turn static images and text prompts into fluid motion sequences with camera pan, zoom, dynamic lighting, and format presets.
               </p>
 
-              <div className="space-y-2.5 mb-6">
+              <div className="space-y-2 mb-6">
                 {[
                   "Text-to-Video & Image-to-Video",
-                  "60fps Smooth Motion Interpolation",
-                  "16:9 Cinema & 9:16 Social Formats",
+                  "60fps Motion Interpolation",
+                  "Landscape 16:9 & Mobile 9:16 Presets",
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-[13px] text-fg-1">
-                    <CheckCircle2 className="w-4 h-4 text-pink-400 shrink-0" />
+                  <div key={idx} className="flex items-center gap-2 text-[13px] text-fg-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="relative z-10 pt-5 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex items-center justify-between">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 text-pink-400 text-[14px] font-bold hover:underline"
+                className="inline-flex items-center gap-2 text-pink-400 text-[13px] font-bold hover:underline"
               >
                 <span>Animate Videos</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Card 4: 8K Upscaling & BG Removal */}
-          <div className="bg-bg-1 border border-line rounded-3xl p-8 sm:p-10 flex flex-col justify-between hover:border-blue-500/50 transition-all duration-300 group shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-blue-500/20 transition-all" />
-            <div className="relative z-10">
-              <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-6 group-hover:scale-105 transition-transform shadow-sm">
-                <Maximize2 className="w-7 h-7" />
+          {/* Card 4: 8K Pro Upscaling */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.4, delay: 0.15 }}
+            className="bg-bg-1/90 border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-blue-500/40 transition-all duration-300 shadow-sm relative overflow-hidden group"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-6 shadow-sm">
+                <Maximize2 className="w-6 h-6" />
               </div>
 
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400 px-2.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20">
-                  Precision Tools
+                  Precision Enhancement
                 </span>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-3">
-                8K Pro Upscaling &amp; Clean Cutout
+              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-2.5">
+                8K Pro Upscaling &amp; Cutouts
               </h3>
 
               <p className="text-fg-2 text-[14px] leading-relaxed mb-6">
-                Enlarge low-resolution images to crystal-clear 8K print quality. Erase backgrounds with single-click sub-pixel edge detection and export transparent PNGs.
+                Enlarge outputs to ultra-crisp 8K print quality. Remove backgrounds with single-click edge detection and export transparent PNGs.
               </p>
 
-              <div className="space-y-2.5 mb-6">
+              <div className="space-y-2 mb-6">
                 {[
-                  "Lossless 8K Resolution Enhancement",
-                  "1-Click Sub-Pixel Subject Isolation",
-                  "Face Restoration & Denoising",
+                  "Lossless 8K Resolution Upscaler",
+                  "Sub-pixel Subject Isolation",
+                  "Face Restoration & Noise Reduction",
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-[13px] text-fg-1">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
+                  <div key={idx} className="flex items-center gap-2 text-[13px] text-fg-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="relative z-10 pt-5 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex items-center justify-between">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 text-blue-400 text-[14px] font-bold hover:underline"
+                className="inline-flex items-center gap-2 text-blue-400 text-[13px] font-bold hover:underline"
               >
                 <span>Enhance Assets</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Card 5: Official Google Play Android App */}
-          <div id="app" className="bg-bg-1 border border-line rounded-3xl p-8 sm:p-10 flex flex-col justify-between hover:border-emerald-500/50 transition-all duration-300 group shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-emerald-500/20 transition-all" />
-            <div className="relative z-10">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-6 group-hover:scale-105 transition-transform shadow-sm">
-                <Smartphone className="w-7 h-7" />
+          {/* Card 5: Official Android App */}
+          <motion.div
+            id="app"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.4, delay: 0.2 }}
+            className="bg-bg-1/90 border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-emerald-500/40 transition-all duration-300 shadow-sm relative overflow-hidden group"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-6 shadow-sm">
+                <Smartphone className="w-6 h-6" />
               </div>
 
               <div className="flex items-center gap-2 mb-2">
@@ -265,34 +300,34 @@ export function LandingFeatures() {
                 </span>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-3">
-                Official Android App on Google Play
+              <h3 className="text-xl sm:text-2xl font-black text-fg-0 tracking-tight mb-2.5">
+                Official Google Play Android App
               </h3>
 
               <p className="text-fg-2 text-[14px] leading-relaxed mb-6">
-                Take Yumpass AI with you. Chat in Assamese and English, generate visuals on the move, and enjoy instant project sync with your web workspace.
+                Install Yumpass AI on your phone. Chat in Assamese &amp; English on the go, snap photos for AI restyling, and enjoy automatic cloud synchronization.
               </p>
 
-              <div className="space-y-2.5 mb-6">
+              <div className="space-y-2 mb-6">
                 {[
-                  "Verified Safe on Google Play Store",
-                  "Push Notifications on Render Completion",
-                  "Unified Cloud Credits & Shared History",
+                  "Verified on Google Play (com.yumpass.ai)",
+                  "Instant Push Notifications for Finished Renders",
+                  "Unified Cloud Credits & Shared Gallery",
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-[13px] text-fg-1">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div key={idx} className="flex items-center gap-2 text-[13px] text-fg-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="relative z-10 pt-5 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex items-center justify-between">
               <a
                 href="https://play.google.com/store/apps/details?id=com.yumpass.ai"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-emerald-400 text-[14px] font-bold hover:underline"
+                className="inline-flex items-center gap-2 text-emerald-400 text-[13px] font-bold hover:underline"
               >
                 <GooglePlayIcon className="w-4 h-4" />
                 <span>Get on Google Play</span>
@@ -300,7 +335,7 @@ export function LandingFeatures() {
               </a>
               <span className="text-[11px] font-mono text-fg-3">v1.0 (Official)</span>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

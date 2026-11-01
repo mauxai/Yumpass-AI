@@ -133,9 +133,9 @@ export function LandingPricing({
             return (
               <div
                 key={plan.id || idx}
-                className={`relative rounded-2xl flex flex-col justify-between transition-all duration-300 p-8 ${
+                className={`relative rounded-2xl flex flex-col justify-between transition-all duration-300 p-6 sm:p-8 ${
                   isPro
-                    ? "bg-bg-1 border-2 border-accent shadow-xl shadow-accent/15 scale-105 z-10"
+                    ? "bg-bg-1 border-2 border-accent shadow-xl shadow-accent/15 md:scale-105 z-10"
                     : "bg-bg-1 border border-line shadow-sm hover:border-fg-3"
                 }`}
               >

@@ -3,15 +3,14 @@
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
 import { LandingPlayground } from "./LandingPlayground";
-import { LandingMetrics } from "./LandingMetrics";
 import { LandingFeatures } from "./LandingFeatures";
 import { LandingHowItWorks } from "./LandingHowItWorks";
 import { LandingPricing } from "./LandingPricing";
 import { LandingAppSpotlight } from "./LandingAppSpotlight";
-import { LandingTestimonials } from "./LandingTestimonials";
 import { LandingFAQ } from "./LandingFAQ";
 import { LandingCTA } from "./LandingCTA";
 import { LandingFooter } from "./LandingFooter";
+import { MobileFloatingBar } from "./MobileFloatingBar";
 import type { LangOption } from "@/components/LanguageSwitcher";
 
 interface LandingPageProps {
@@ -41,7 +40,7 @@ export function LandingPage({
 
   return (
     <div id="top" className="min-h-screen bg-bg-0 text-fg-0 selection:bg-accent-soft selection:text-fg-0 flex flex-col">
-      {/* Sticky Top Header */}
+      {/* Sticky Top Header with animated mobile drawer */}
       <LandingHeader
         brandName={brandName}
         brandLogo={brand.logo}
@@ -50,39 +49,36 @@ export function LandingPage({
       />
 
       <main className="flex-1">
-        {/* Hero Section */}
+        {/* Hero Section with Live Assamese Chat & Image Studio Demo */}
         <LandingHero brandName={brandName} />
 
-        {/* Live Interactive Playground */}
+        {/* Live Interactive Playground Canvas */}
         <LandingPlayground />
 
-        {/* Social Proof & Performance Metrics */}
-        <LandingMetrics />
-
-        {/* Core Capabilities Bento Grid */}
+        {/* Core Capabilities Bento Grid with motion reveals */}
         <LandingFeatures />
 
         {/* 3-Step "How It Works" Workflow */}
         <LandingHowItWorks />
 
-        {/* Android Mobile App Spotlight */}
+        {/* Android Mobile App Spotlight & Google Play Link */}
         <LandingAppSpotlight />
 
         {/* Transparent Pricing & Credit Packs */}
         <LandingPricing plans={plans} currency={currency} />
 
-        {/* Wall of Love Testimonial Carousel */}
-        <LandingTestimonials />
-
-        {/* Frequently Asked Questions */}
+        {/* Smooth Accordion FAQ with Category Filter */}
         <LandingFAQ />
 
-        {/* Final Conversion CTA */}
+        {/* Final High-Conversion Studio CTA */}
         <LandingCTA brandName={brandName} />
       </main>
 
-      {/* Comprehensive Footer */}
+      {/* Comprehensive Brand Footer */}
       <LandingFooter brandName={brandName} brandLogo={brand.logo} />
+
+      {/* Floating Bottom Quick-Action Pill for Mobile */}
+      <MobileFloatingBar />
     </div>
   );
 }
