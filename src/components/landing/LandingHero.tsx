@@ -14,7 +14,10 @@ import {
   Globe,
   Sliders,
   Play,
-  RotateCcw
+  RotateCcw,
+  CheckCircle2,
+  Layers,
+  Cpu
 } from "lucide-react";
 
 interface LandingHeroProps {
@@ -112,20 +115,61 @@ export function LandingHero({ brandName = "Yumpass AI" }: LandingHeroProps) {
   };
 
   return (
-    <section className="relative pt-24 pb-14 sm:pt-32 sm:pb-20 overflow-hidden">
-      {/* Subtle architectural background grid */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--line)_1px,transparent_1px),linear-gradient(to_bottom,var(--line)_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_25%,#000_70%,transparent_100%)] opacity-25 pointer-events-none -z-10" />
+    <section className="relative pt-32 pb-16 sm:pt-40 sm:pb-24 overflow-hidden">
+      {/* ─── DYNAMIC MULTI-LAYER HERO BACKGROUND ─── */}
+      
+      {/* Layer 1: Radiant Top Spotlight Aura */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] sm:w-[1000px] h-[500px] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-accent/25 via-purple-500/15 to-transparent blur-3xl pointer-events-none -z-10 animate-hero-glow" />
 
-      {/* Discrete focal ambient lighting */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] sm:w-[750px] sm:h-[400px] bg-accent/10 rounded-full blur-[100px] pointer-events-none -z-10" />
+      {/* Layer 2: Dual Colorful Ambient Light Blooms */}
+      <div className="absolute top-16 left-1/4 -translate-x-1/2 w-80 h-80 bg-emerald-500/15 dark:bg-emerald-400/10 rounded-full blur-[100px] pointer-events-none -z-10" />
+      <div className="absolute top-20 right-1/4 translate-x-1/2 w-96 h-96 bg-purple-500/20 dark:bg-purple-600/15 rounded-full blur-[110px] pointer-events-none -z-10" />
+      <div className="absolute top-48 left-1/2 -translate-x-1/2 w-[600px] h-[250px] bg-accent/10 dark:bg-accent/15 rounded-full blur-[90px] pointer-events-none -z-10" />
 
+      {/* Layer 3: Crisp Dot Matrix Blueprint Pattern (Visible in both Light & Dark modes) */}
+      <div
+        className="absolute inset-0 bg-[radial-gradient(#64748b_1.25px,transparent_1.25px)] dark:bg-[radial-gradient(#94a3b8_1.25px,transparent_1.25px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_30%,#000_70%,transparent_100%)] opacity-25 dark:opacity-30 pointer-events-none -z-10"
+      />
+
+      {/* Layer 4: Subtle floating studio badges (Desktop depth enhancement) */}
+      <div className="hidden xl:flex absolute top-36 left-8 2xl:left-16 animate-float-slow pointer-events-none z-10">
+        <div className="bg-bg-1/80 backdrop-blur-md border border-line-2 rounded-2xl p-3 shadow-xl flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-accent/15 flex items-center justify-center text-accent">
+            <MessageSquare className="w-4 h-4" />
+          </div>
+          <div className="text-left leading-tight">
+            <div className="text-[12px] font-bold text-fg-0 flex items-center gap-1.5">
+              <span>অসমীয়া AI Chat</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            </div>
+            <div className="text-[10px] text-fg-3 font-mono">Gemini 3.8 LLM</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden xl:flex absolute top-40 right-8 2xl:right-16 animate-float-reverse pointer-events-none z-10">
+        <div className="bg-bg-1/80 backdrop-blur-md border border-line-2 rounded-2xl p-3 shadow-xl flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-purple-500/15 flex items-center justify-center text-purple-400">
+            <Wand2 className="w-4 h-4" />
+          </div>
+          <div className="text-left leading-tight">
+            <div className="text-[12px] font-bold text-fg-0 flex items-center gap-1.5">
+              <span>Flux Ultra 8K</span>
+              <Sparkles className="w-3 h-3 text-purple-400" />
+            </div>
+            <div className="text-[10px] text-fg-3 font-mono">Diffusion Latents • 1.9s</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ─── MAIN HERO CONTENT ─── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
         {/* Release Pill Badge */}
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-line bg-bg-1/90 shadow-sm text-fg-2 text-[12px] sm:text-[13px] font-medium mb-5"
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-line bg-bg-1/90 shadow-sm text-fg-2 text-[12px] sm:text-[13px] font-medium mb-5 backdrop-blur-sm"
         >
           <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
           <span className="font-semibold text-fg-0">Now Live:</span>
@@ -140,7 +184,7 @@ export function LandingHero({ brandName = "Yumpass AI" }: LandingHeroProps) {
           className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-fg-0 max-w-4xl mx-auto leading-[1.12] mb-4 sm:mb-6"
         >
           Multilingual AI Assistant &amp;{" "}
-          <span className="bg-gradient-to-r from-accent via-accent to-purple-400 bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-accent via-emerald-600 to-purple-600 dark:from-accent dark:via-lime-400 dark:to-purple-400 bg-clip-text text-transparent">
             Creative Studio
           </span>
         </motion.h1>
@@ -193,11 +237,11 @@ export function LandingHero({ brandName = "Yumpass AI" }: LandingHeroProps) {
           transition={{ duration: 0.5, delay: 0.2 }}
           className="max-w-4xl mx-auto text-left"
         >
-          <div className="bg-bg-1/90 border border-line-2 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl ring-1 ring-white/10">
+          <div className="bg-bg-1/95 border border-line-2 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl ring-1 ring-white/10">
             {/* Widget Top Bar with Tab Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-line bg-bg-2/50">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-line bg-bg-2/60">
               {/* Mode Switcher Tabs */}
-              <div className="inline-flex p-1 rounded-xl bg-bg-0/70 border border-line">
+              <div className="inline-flex p-1 rounded-xl bg-bg-0/80 border border-line">
                 <button
                   type="button"
                   onClick={() => setActiveTab("chat")}
@@ -227,7 +271,7 @@ export function LandingHero({ brandName = "Yumpass AI" }: LandingHeroProps) {
 
               {/* Status / Model Badge */}
               <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-fg-3 font-mono">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400" />
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>
                   {activeTab === "chat" ? "Assamese LLM / Gemini 3.8" : "Flux.1 / SDXL Ultra Studio"}
                 </span>
@@ -260,7 +304,7 @@ export function LandingHero({ brandName = "Yumpass AI" }: LandingHeroProps) {
                 </div>
 
                 {/* Simulated Chat Dialogue */}
-                <div className="space-y-3.5 bg-bg-0/60 p-4 sm:p-5 rounded-2xl border border-line/70">
+                <div className="space-y-3.5 bg-bg-0/70 p-4 sm:p-5 rounded-2xl border border-line/70">
                   {/* User Message */}
                   <div className="flex items-start gap-2.5 sm:gap-3 max-w-xl">
                     <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-fg-3/20 flex items-center justify-center text-fg-0 text-[12px] font-bold shrink-0 mt-0.5">

@@ -104,3 +104,46 @@ body {
   to   { transform: translateX(0); }
 }
 .animate-slide-in-right { animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+
+
+/* Ambient hero background mesh & floating animations */
+@keyframes hero-glow {
+  0%, 100% {
+    transform: translate(-50%, -20%) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate(-50%, -15%) scale(1.12);
+    opacity: 0.95;
+  }
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes float-reverse {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+.animate-hero-glow {
+  animation: hero-glow 9s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: float-slow 5s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: float-reverse 6s ease-in-out infinite;
+}
