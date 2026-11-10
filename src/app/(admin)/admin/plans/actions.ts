@@ -11,20 +11,24 @@ export type PlanResult = { ok: true } | { ok: false; error: string };
 
 type PlanRow = { id: string; name: string; credits: number; price: number; is_active: number; recommended: number };
 
-function validate(fd: FormData): { name: string; credits: number; price: number } | { error: string } {
+function validate(fd: FormData): { name: string; credits: number; price: number; dailyChatTokens?: number } | { error: string } {
   const name = (fd.get("name") as string | null)?.trim() ?? "";
   const creditsRaw = (fd.get("credits") as string | null)?.trim() ?? "";
   const priceRaw = (fd.get("price") as string | null)?.trim() ?? "";
+  const dailyChatTokensRaw = (fd.get("dailyChatTokens") as string | null)?.trim() ?? "";
   const credits = parseInt(creditsRaw, 10);
   const price = parseFloat(priceRaw);
+  const dailyChatTokens = dailyChatTokensRaw ? parseInt(dailyChatTokensRaw, 10) : undefined;
 
   if (!name) return { error: "Plan name is required." };
   if (!creditsRaw || isNaN(credits) || credits < 0)
     return { error: "Credits must be a non-negative number." };
   if (!priceRaw || isNaN(price) || price < 0)
     return { error: "Price must be a non-negative number." };
+  if (dailyChatTokens !== undefined && (isNaN(dailyChatTokens) || dailyChatTokens < 0))
+    return { error: "Daily Chat Tokens must be a positive number." };
 
-  return { name, credits, price };
+  return { name, credits, price, dailyChatTokens };
 }
 
 export async function createPlan(fd: FormData): Promise<PlanResult> {
@@ -34,15 +38,22 @@ export async function createPlan(fd: FormData): Promise<PlanResult> {
   const parsed = validate(fd);
   if ("error" in parsed) return { ok: false, error: parsed.error };
 
-  const { name, credits, price } = parsed;
+  const { name, credits, price, dailyChatTokens } = parsed;
 
   const plan = await prisma.plan.create({ data: { name, credits, price } });
+
+  if (dailyChatTokens && dailyChatTokens > 0) {
+    const { upsertSettings } = await import("@/lib/settings");
+    await upsertSettings([
+      { key: `plan.${plan.id}.daily_chat_tokens`, value: String(dailyChatTokens), category: "business" },
+    ]);
+  }
 
   await logAdminAction(admin.id, "PLAN_CREATE", {
     ip: getClientIp(),
     targetType: "plan",
     targetId: plan.id,
-    after: { name, credits, price },
+    after: { name, credits, price, dailyChatTokens },
   });
 
   revalidatePath("/admin/plans");
@@ -59,16 +70,23 @@ export async function updatePlan(id: string, fd: FormData): Promise<PlanResult> 
   const parsed = validate(fd);
   if ("error" in parsed) return { ok: false, error: parsed.error };
 
-  const { name, credits, price } = parsed;
+  const { name, credits, price, dailyChatTokens } = parsed;
 
   await prisma.plan.update({ where: { id }, data: { name, credits, price } });
+
+  if (dailyChatTokens !== undefined) {
+    const { upsertSettings } = await import("@/lib/settings");
+    await upsertSettings([
+      { key: `plan.${id}.daily_chat_tokens`, value: String(dailyChatTokens), category: "business" },
+    ]);
+  }
 
   await logAdminAction(admin.id, "PLAN_UPDATE", {
     ip: getClientIp(),
     targetType: "plan",
     targetId: id,
     before: { name: existing.name, credits: existing.credits, price: existing.price },
-    after: { name, credits, price },
+    after: { name, credits, price, dailyChatTokens },
   });
 
   revalidatePath("/admin/plans");

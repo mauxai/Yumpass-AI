@@ -126,16 +126,23 @@ export async function getUserDailyChatTokenStatus(userId: string): Promise<{
   const isPaidPlan = Boolean(user?.planId);
   let dailyTokenLimit = isPaidPlan ? config.paidDailyTokens : config.freeDailyTokens;
 
-  // If user has a paid plan with high credit allocation, scale their daily token ceiling accordingly
+  // Resolve plan-specific daily token allowance if configured, or scale proportionally with plan credits
   if (isPaidPlan && user?.planId) {
     try {
-      const plan = await prisma.plan.findUnique({
-        where: { id: user.planId },
-        select: { credits: true },
-      });
-      if (plan?.credits) {
-        // e.g. a 1,000 credit plan guarantees at least Math.max(100,000, 1,000 * 150) = 150,000 daily tokens
-        dailyTokenLimit = Math.max(dailyTokenLimit, plan.credits * 150);
+      const [customPlanTokenSetting, plan] = await Promise.all([
+        getSetting(`plan.${user.planId}.daily_chat_tokens`, ""),
+        prisma.plan.findUnique({
+          where: { id: user.planId },
+          select: { credits: true },
+        }),
+      ]);
+
+      const customTokens = parseInt(customPlanTokenSetting, 10);
+      if (!isNaN(customTokens) && customTokens > 0) {
+        dailyTokenLimit = customTokens;
+      } else if (plan?.credits) {
+        // Proportional fallback: e.g. 250 credits -> 50,000 tokens; 1,000 credits -> 150,000 tokens; 3,200 credits -> 480,000 tokens
+        dailyTokenLimit = Math.max(config.paidDailyTokens, plan.credits * 150);
       }
     } catch {
       // ignore

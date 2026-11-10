@@ -7,7 +7,13 @@ import { createPlan, updatePlan } from "./actions";
 import { toast } from "@/lib/toast";
 import { useT } from "@/lib/i18n";
 
-type Plan = { id: string; name: string; credits: number; price: number };
+type Plan = {
+  id: string;
+  name: string;
+  credits: number;
+  price: number;
+  dailyChatTokens?: number;
+};
 
 export function PlanForm({
   initial,
@@ -114,6 +120,25 @@ export function PlanForm({
                     </div>
                     <p className="text-[11px] text-fg-3 mt-1.5">{t("adminPlans.hintPrice")}</p>
                   </div>
+                </div>
+
+                {/* Daily Chat Token Allowance */}
+                <div>
+                  <label className="block text-[12px] font-medium text-fg-1 mb-1.5">
+                    Daily Chat Token Allowance
+                  </label>
+                  <input
+                    name="dailyChatTokens"
+                    type="number"
+                    min="1000"
+                    step="5000"
+                    defaultValue={initial?.dailyChatTokens ?? ""}
+                    placeholder="e.g. 50000 (leave empty for automatic tier scaling)"
+                    className="w-full h-9 px-3 rounded-[6px] bg-bg-2 border border-line-2 text-fg-0 text-[13px] outline-none focus:border-accent-line placeholder:text-fg-4"
+                  />
+                  <p className="text-[11px] text-fg-3 mt-1.5">
+                    Maximum daily AI chat tokens refreshed every 24 hours UTC for subscribers on this tier.
+                  </p>
                 </div>
 
               </div>
