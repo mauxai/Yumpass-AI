@@ -19,10 +19,12 @@ export default async function BusinessPage() {
 
       <BusinessForm
         initial={{
-          freeCreditEnabled: s["business.free_credit_enabled"] === "true",
-          freeCreditAmount:  parseInt(s["business.free_credit_amount"] ?? "0", 10) || 0,
+          freeCreditEnabled: s["business.free_credit_enabled"] !== "false",
+          freeCreditAmount:  parseInt(s["business.free_credit_amount"] ?? "15", 10) || 15,
           dailyFreeCreditEnabled: s["business.daily_free_credit_enabled"] !== undefined ? s["business.daily_free_credit_enabled"] === "true" : true,
           dailyFreeCreditAmount:  parseInt(s["business.daily_free_credit_amount"] ?? "10", 10) || 10,
+          dailyChatTokensFree:    parseInt(s["business.daily_chat_token_limit_free"] ?? "15000", 10) || 15000,
+          dailyChatTokensPaid:    parseInt(s["business.daily_chat_token_limit_paid"] ?? "100000", 10) || 100000,
         }}
       />
     </div>

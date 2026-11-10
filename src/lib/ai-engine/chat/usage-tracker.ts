@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getEffectiveUserCredits, deductUserCredits } from "@/lib/daily-credits";
+import { getEffectiveUserCredits, deductUserCredits, getUserDailyChatTokenStatus } from "@/lib/daily-credits";
 
 export interface QuotaCheckResult {
   allowed: boolean;
@@ -12,6 +12,8 @@ export interface QuotaCheckResult {
     remainingCredits: number;
   };
   error?: string;
+  code?: string;
+  quotaWarning?: boolean;
 }
 
 export interface RecordUsageParams {
@@ -30,9 +32,10 @@ export interface RecordUsageParams {
 }
 
 /**
- * Checks if the user has sufficient credits and active account status.
+ * Checks if the user has sufficient daily chat token allowance and active account status.
+ * Daily tokens are measured without showing numbers to users.
  */
-export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> {
+export async function checkUserQuota(userId: string, estimatedInputTokens: number = 0): Promise<QuotaCheckResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -40,6 +43,8 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
       name: true,
       email: true,
       status: true,
+      creditsUsed: true,
+      creditsTotal: true,
     },
   });
 
@@ -51,22 +56,27 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
     return { allowed: false, error: "Account is suspended." };
   }
 
-  const creditSummary = await getEffectiveUserCredits(userId);
+  // Check token-based daily chat allowance
+  const chatTokenStatus = await getUserDailyChatTokenStatus(userId);
 
-  if (creditSummary.available <= 0) {
+  if (chatTokenStatus.isExhausted) {
     return {
       allowed: false,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        creditsUsed: creditSummary.creditsUsed,
-        creditsTotal: creditSummary.creditsTotal,
-        remainingCredits: 0,
-      },
-      error: "Credit quota exhausted. Please upgrade your plan or recharge credits to continue.",
+      code: "CHAT_TOKEN_LIMIT_REACHED",
+      error: "You have reached your daily chat limit. Upgrade your plan to continue chatting with higher daily limits.",
     };
   }
+
+  // Pre-flight check: if user is very near the limit and this incoming prompt exceeds limit by a buffer
+  if (chatTokenStatus.tokensUsedToday + estimatedInputTokens > chatTokenStatus.dailyTokenLimit * 1.1) {
+    return {
+      allowed: false,
+      code: "CHAT_TOKEN_LIMIT_REACHED",
+      error: "This prompt exceeds your remaining daily chat limit. Upgrade your plan for higher daily capacity.",
+    };
+  }
+
+  const remainingCredits = Math.max(0, user.creditsTotal - user.creditsUsed);
 
   return {
     allowed: true,
@@ -74,17 +84,22 @@ export async function checkUserQuota(userId: string): Promise<QuotaCheckResult> 
       id: user.id,
       name: user.name,
       email: user.email,
-      creditsUsed: creditSummary.creditsUsed,
-      creditsTotal: creditSummary.creditsTotal,
-      remainingCredits: creditSummary.available,
+      creditsUsed: user.creditsUsed,
+      creditsTotal: user.creditsTotal,
+      remainingCredits,
     },
+    quotaWarning: chatTokenStatus.isNearLimit,
   };
 }
 
 /**
- * Commits token accounting and credit deduction to the database upon completion.
+ * Commits token accounting and audit log to the database upon completion.
+ * Does not deduct Studio Credits for chat turns.
  */
-export async function recordChatUsage(params: RecordUsageParams): Promise<{ creditsRemaining: number }> {
+export async function recordChatUsage(params: RecordUsageParams): Promise<{
+  creditsRemaining: number;
+  quotaWarning: boolean;
+}> {
   const {
     userId,
     assistantMessageId,
@@ -97,10 +112,10 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
     ipAddress,
     citations = [],
     toolCalls,
-    creditsDeduction = 1,
+    creditsDeduction = 0,
   } = params;
 
-  // 1. Deduct credits via daily credits engine (handles daily/purchased split & usage log)
+  // 1. Record chat tokens in user_usage_logs (cost = 0 so studio credits are untouched)
   const { creditsRemaining } = await deductUserCredits({
     userId,
     cost: creditsDeduction,
@@ -109,6 +124,9 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
     conversationId,
     executionMs,
     ipAddress,
+    inputTokens,
+    outputTokens,
+    totalTokens: tokensUsed,
   });
 
   // 2. Update assistant message and conversation stats
@@ -130,5 +148,11 @@ export async function recordChatUsage(params: RecordUsageParams): Promise<{ cred
     }),
   ]);
 
-  return { creditsRemaining };
+  // 3. Re-evaluate if user is at >= 90% of daily token capacity after this turn
+  const chatTokenStatus = await getUserDailyChatTokenStatus(userId);
+
+  return {
+    creditsRemaining,
+    quotaWarning: chatTokenStatus.isNearLimit || chatTokenStatus.isExhausted,
+  };
 }

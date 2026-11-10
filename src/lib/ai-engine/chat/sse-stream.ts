@@ -34,6 +34,8 @@ export type SSEEvent =
       conversationId: string;
       tokensUsed?: number;
       creditsRemaining?: number;
+      quotaWarning?: boolean;
+      quotaWarningMessage?: string;
     }
   | {
       type: "error";

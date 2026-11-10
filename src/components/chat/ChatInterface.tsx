@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Menu,
@@ -12,6 +13,7 @@ import {
   FileDown,
   Sparkles,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { Sidebar, type ConversationItem } from "@/components/Sidebar";
 import { ChatWelcome } from "./ChatWelcome";
@@ -76,6 +78,7 @@ export function ChatInterface({
   const [userCredits, setUserCredits] = useState(credits);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [inputPrompt, setInputPrompt] = useState("");
+  const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
 
   // Abort controller reference for active stream
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -263,6 +266,12 @@ export function ChatInterface({
                   used: prev.total - data.creditsRemaining,
                 }));
               }
+              if (data.quotaWarning) {
+                setQuotaWarning(
+                  data.quotaWarningMessage ||
+                    "You've used over 90% of your daily chat allowance. Upgrade your plan for higher daily limits and studio credits."
+                );
+              }
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantMsgId
@@ -391,6 +400,12 @@ export function ChatInterface({
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === "CHAT_TOKEN_LIMIT_REACHED" || res.status === 402) {
+          setQuotaWarning(
+            errorData.error ||
+              "You have reached your daily chat limit. Upgrade your plan to continue chatting with higher daily limits."
+          );
+        }
         throw new Error(errorData.error || `Server responded with ${res.status}`);
       }
 
@@ -465,6 +480,12 @@ export function ChatInterface({
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === "CHAT_TOKEN_LIMIT_REACHED" || res.status === 402) {
+          setQuotaWarning(
+            errorData.error ||
+              "You have reached your daily chat limit. Upgrade your plan to continue chatting with higher daily limits."
+          );
+        }
         throw new Error(errorData.error || `Server responded with ${res.status}`);
       }
 
@@ -668,7 +689,32 @@ export function ChatInterface({
         </div>
 
         {/* Bottom Fixed Chat Input Bar */}
-        <div className="shrink-0 bg-gradient-to-t from-bg-0 via-bg-0 to-transparent pt-4">
+        <div className="shrink-0 bg-gradient-to-t from-bg-0 via-bg-0 to-transparent pt-2">
+          {quotaWarning && (
+            <div className="max-w-3xl mx-auto px-4 mb-2">
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-amber-400 font-semibold shrink-0">⚡ Daily Limit Notice:</span>
+                  <span className="truncate">{quotaWarning}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/billing"
+                    className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[11px] transition-colors"
+                  >
+                    Upgrade Plan
+                  </Link>
+                  <button
+                    onClick={() => setQuotaWarning(null)}
+                    className="p-1 text-amber-300 hover:text-white transition-colors"
+                    title="Dismiss"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <ChatInput
             onSendMessage={handleSendMessage}
             onStopGeneration={handleStopGeneration}

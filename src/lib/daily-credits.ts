@@ -20,6 +20,9 @@ export interface DeductCreditsOptions {
   conversationId?: string;
   executionMs?: number;
   ipAddress?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
 }
 
 export interface RefundCreditsOptions {
@@ -66,6 +69,93 @@ export async function getDailyCreditConfig(): Promise<{ enabled: boolean; amount
 }
 
 /**
+ * Retrieves the daily chat token limit settings configured in the admin panel.
+ * Free users default to 15,000 tokens/day; Paid users default to 100,000 tokens/day.
+ */
+export async function getChatTokenQuotaConfig(): Promise<{ freeDailyTokens: number; paidDailyTokens: number }> {
+  try {
+    const freeRaw = await getSetting("business.daily_chat_token_limit_free", "15000");
+    const paidRaw = await getSetting("business.daily_chat_token_limit_paid", "100000");
+
+    const freeDailyTokens = parseInt(freeRaw, 10);
+    const paidDailyTokens = parseInt(paidRaw, 10);
+
+    return {
+      freeDailyTokens: !isNaN(freeDailyTokens) && freeDailyTokens > 0 ? freeDailyTokens : 15000,
+      paidDailyTokens: !isNaN(paidDailyTokens) && paidDailyTokens > 0 ? paidDailyTokens : 100000,
+    };
+  } catch {
+    return { freeDailyTokens: 15000, paidDailyTokens: 100000 };
+  }
+}
+
+/**
+ * Returns today's daily chat token consumption and quota status for a user.
+ * Tokens are summed from user_usage_logs since 00:00:00 UTC today.
+ */
+export async function getUserDailyChatTokenStatus(userId: string): Promise<{
+  tokensUsedToday: number;
+  dailyTokenLimit: number;
+  isPaidPlan: boolean;
+  usageRatio: number;
+  isNearLimit: boolean; // >= 90%
+  isExhausted: boolean; // >= 100%
+}> {
+  const todayUtc = getUtcMidnightToday();
+
+  const [user, config, tokenAggregation] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planId: true,
+      },
+    }),
+    getChatTokenQuotaConfig(),
+    prisma.userUsageLog.aggregate({
+      where: {
+        userId,
+        actionType: "chat",
+        createdAt: { gte: todayUtc },
+      },
+      _sum: {
+        totalTokens: true,
+      },
+    }),
+  ]);
+
+  const isPaidPlan = Boolean(user?.planId);
+  let dailyTokenLimit = isPaidPlan ? config.paidDailyTokens : config.freeDailyTokens;
+
+  // If user has a paid plan with high credit allocation, scale their daily token ceiling accordingly
+  if (isPaidPlan && user?.planId) {
+    try {
+      const plan = await prisma.plan.findUnique({
+        where: { id: user.planId },
+        select: { credits: true },
+      });
+      if (plan?.credits) {
+        // e.g. a 1,000 credit plan guarantees at least Math.max(100,000, 1,000 * 150) = 150,000 daily tokens
+        dailyTokenLimit = Math.max(dailyTokenLimit, plan.credits * 150);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const tokensUsedToday = tokenAggregation._sum.totalTokens || 0;
+  const usageRatio = dailyTokenLimit > 0 ? tokensUsedToday / dailyTokenLimit : 0;
+
+  return {
+    tokensUsedToday,
+    dailyTokenLimit,
+    isPaidPlan,
+    usageRatio,
+    isNearLimit: usageRatio >= 0.9 && usageRatio < 1.0,
+    isExhausted: usageRatio >= 1.0,
+  };
+}
+
+/**
  * Computes the start of the current UTC calendar day (00:00:00.000 UTC).
  */
 export function getUtcMidnightToday(): Date {
@@ -91,64 +181,35 @@ export function getUtcMidnightTomorrow(): Date {
  */
 export async function ensureDailyReset(userId: string): Promise<boolean> {
   const todayUtc = getUtcMidnightToday();
-  const { amount: dailyQuota } = await getDailyCreditConfig();
 
   try {
-    // 1. Try atomic conditional reset using all columns
+    // Only advance creditsResetAt if it is older than today's 00:00:00 UTC.
+    // Crucial: We do NOT reset creditsUsed to 0, because purchased Studio Credits
+    // and trial credits must persist permanently until used by the customer.
     const result = await prisma.user.updateMany({
       where: {
         id: userId,
         creditsResetAt: { lt: todayUtc },
       },
       data: {
-        creditsUsed: 0,
         creditsResetAt: new Date(),
       },
     });
 
-    if (result.count > 0 && dailyQuota > 0) {
-      // Ensure free users have at least the daily quota in creditsTotal
-      await prisma.user.updateMany({
-        where: {
-          id: userId,
-          creditsTotal: { lt: dailyQuota },
-          planId: null,
-        },
-        data: {
-          creditsTotal: dailyQuota,
-        },
-      });
-    }
-
     return result.count > 0;
   } catch {
-    // Fallback: standard reset using only guaranteed core columns
-    try {
-      const res = await prisma.user.updateMany({
-        where: {
-          id: userId,
-          creditsResetAt: { lt: todayUtc },
-        },
-        data: {
-          creditsUsed: 0,
-          creditsResetAt: new Date(),
-        },
-      });
-      return res.count > 0;
-    } catch {
-      return false;
-    }
+    return false;
   }
 }
 
 /**
- * Returns the effective credit balance for a user with daily reset applied just-in-time.
- * Guarantees every user has at least their 10 daily free credits.
+ * Returns the effective credit balance for a user.
+ * Studio credits are permanent (one-time trial credits + plan purchases).
  */
 export async function getEffectiveUserCredits(userId: string): Promise<UserCreditsSummary> {
   await ensureDailyReset(userId);
 
-  const { amount: dailyQuota } = await getDailyCreditConfig();
+  const { amount: trialQuota } = await getDailyCreditConfig();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -168,25 +229,22 @@ export async function getEffectiveUserCredits(userId: string): Promise<UserCredi
   let creditsTotal = user.creditsTotal;
   let creditsUsed = user.creditsUsed;
 
-  // If a user has 0 creditsTotal (e.g. newly created or unseeded), grant the daily quota immediately
-  if (creditsTotal < dailyQuota && !user.planId) {
-    creditsTotal = dailyQuota;
-    creditsUsed = 0;
+  // If a newly created user has 0 creditsTotal and no plan, grant the initial trial quota once
+  if (creditsTotal === 0 && creditsUsed === 0 && trialQuota > 0 && !user.planId) {
+    creditsTotal = trialQuota;
     prisma.user.update({
       where: { id: userId },
-      data: { creditsTotal: dailyQuota, creditsUsed: 0 },
+      data: { creditsTotal: trialQuota },
     }).catch(() => {});
   }
 
   const available = Math.max(0, creditsTotal - creditsUsed);
-  const purchasedRemaining = user.planId ? Math.max(0, creditsTotal - dailyQuota) : 0;
-  const dailyRemaining = Math.min(dailyQuota, available);
 
   return {
     available,
-    dailyQuota,
-    dailyRemaining,
-    purchasedRemaining,
+    dailyQuota: trialQuota,
+    dailyRemaining: available,
+    purchasedRemaining: available,
     nextResetAt: getUtcMidnightTomorrow(),
     creditsTotal,
     creditsUsed,
@@ -245,6 +303,9 @@ export async function deductUserCredits(options: DeductCreditsOptions): Promise<
         actionType,
         modelUsed,
         creditsDeducted: cost,
+        inputTokens: options.inputTokens ?? 0,
+        outputTokens: options.outputTokens ?? 0,
+        totalTokens: options.totalTokens ?? 0,
         jobId,
         conversationId,
         executionMs,

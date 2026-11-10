@@ -32,9 +32,10 @@ export async function POST(req: Request) {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const { amount: dailyCredits } = await getDailyCreditConfig();
-  const creditsTotal = dailyCredits > 0 ? dailyCredits : 10;
   const settings = await getSettingsMap().catch(() => ({} as Record<string, string>));
+  const trialEnabled = settings["business.free_credit_enabled"] !== "false";
+  const rawTrial = parseInt(settings["business.free_credit_amount"] || "15", 10);
+  const creditsTotal = trialEnabled && !isNaN(rawTrial) && rawTrial >= 0 ? rawTrial : 15;
 
   const user = await prisma.user.create({
     data: {

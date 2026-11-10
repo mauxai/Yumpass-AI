@@ -354,6 +354,9 @@ export function TimelineWorkspace({
                       {clip.uploading && (
                         <span className="text-amber-400 text-[9px] animate-pulse">☁ Uploading...</span>
                       )}
+                      {clip.uploadError && (
+                        <span className="text-rose-400 text-[9px] font-semibold" title={clip.uploadError}>⚠ Failed</span>
+                      )}
                       {clip.filter && clip.filter !== "none" && (
                         <span className="text-accent text-[9px] capitalize">{clip.filter}</span>
                       )}

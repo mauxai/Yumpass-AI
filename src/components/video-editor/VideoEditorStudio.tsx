@@ -689,8 +689,8 @@ export function VideoEditorStudio({
     setUploadingMedia(true);
 
     for (const file of files) {
-      const isImg = file.type.startsWith("image/") || /\.(jpe?g|png|webp|bmp)$/i.test(file.name);
-      const isAud = file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac)$/i.test(file.name);
+      const isImg = file.type.startsWith("image/") || /\.(jpe?g|png|webp|bmp|gif|svg)$/i.test(file.name);
+      const isAud = file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name);
       const localBlobUrl = URL.createObjectURL(file);
       const tempId = Math.random().toString(36).substring(7);
 
@@ -703,9 +703,15 @@ export function VideoEditorStudio({
         fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
           .then(async (res) => {
             const data = await res.json();
-            if (res.ok && data.url) setSoundtrackUrl(data.url);
+            if (res.ok && data.url) {
+              setSoundtrackUrl(data.url);
+            } else if (!res.ok) {
+              alert(`Soundtrack upload warning: ${data.error || "Server rejected audio"}`);
+            }
           })
-          .catch(() => {});
+          .catch((err) => {
+            console.error("Audio upload failed:", err);
+          });
         continue;
       }
 
@@ -731,18 +737,23 @@ export function VideoEditorStudio({
 
         const form = new FormData();
         form.append("file", file);
-        form.append("type", "video");
+        form.append("type", "image");
 
         fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
           .then(async (res) => {
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error);
+            if (!res.ok) throw new Error(data.error || "Failed to upload image");
             setClips((prev) =>
-              prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false } : c))
+              prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false, uploadError: undefined } : c))
             );
           })
-          .catch(() => {
-            setClips((prev) => prev.filter((c) => c.id !== tempId));
+          .catch((err: any) => {
+            const msg = err?.message || "Server upload failed";
+            console.error("Image upload error:", err);
+            setClips((prev) =>
+              prev.map((c) => (c.id === tempId ? { ...c, uploading: false, uploadError: msg } : c))
+            );
+            alert(`Photo upload note: ${msg}. You can continue previewing, but server export requires successful storage.`);
           });
       } else {
         const probe = document.createElement("video");
@@ -776,13 +787,18 @@ export function VideoEditorStudio({
           fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
             .then(async (res) => {
               const data = await res.json();
-              if (!res.ok) throw new Error(data.error);
+              if (!res.ok) throw new Error(data.error || "Failed to upload video");
               setClips((prev) =>
-                prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false } : c))
+                prev.map((c) => (c.id === tempId ? { ...c, videoUrl: data.url, uploading: false, uploadError: undefined } : c))
               );
             })
-            .catch(() => {
-              setClips((prev) => prev.filter((c) => c.id !== tempId));
+            .catch((err: any) => {
+              const msg = err?.message || "Server upload failed";
+              console.error("Video upload error:", err);
+              setClips((prev) =>
+                prev.map((c) => (c.id === tempId ? { ...c, uploading: false, uploadError: msg } : c))
+              );
+              alert(`Video upload note: ${msg}. You can continue previewing, but server export requires successful storage.`);
             });
         };
 
@@ -800,6 +816,12 @@ export function VideoEditorStudio({
   async function handleRender() {
     if (clips.length === 0) {
       alert("Please add at least one video clip to the timeline.");
+      return;
+    }
+
+    const hasFailedClip = clips.some((c) => c.uploadError);
+    if (hasFailedClip) {
+      alert("One or more clips failed to upload to the server. Please remove or re-upload them before exporting.");
       return;
     }
 
@@ -1001,11 +1023,18 @@ export function VideoEditorStudio({
             setUploadingWatermark(true);
             const form = new FormData();
             form.append("file", file);
-            form.append("type", "video");
+            form.append("type", "image");
             fetch("/api/v1/video/edit/upload", { method: "POST", body: form })
               .then(async (res) => {
                 const data = await res.json();
-                if (res.ok && data.url) setWatermarkUrl(data.url);
+                if (res.ok && data.url) {
+                  setWatermarkUrl(data.url);
+                } else if (!res.ok) {
+                  alert(`Watermark logo upload warning: ${data.error || "Server rejected image"}`);
+                }
+              })
+              .catch((err) => {
+                console.error("Watermark upload error:", err);
               })
               .finally(() => setUploadingWatermark(false));
           }}

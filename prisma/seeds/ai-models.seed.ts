@@ -24,7 +24,7 @@ const DEFAULT_MODELS: readonly {
     credentials: { apiKey: "sk-fake-replace-me" },
     isActive: true,
     isDefault: true,
-    creditCost: 1,
+    creditCost: 0,
   },
   {
     label: "Gemini 1.5 Flash (Fast Chat)",
@@ -34,7 +34,7 @@ const DEFAULT_MODELS: readonly {
     credentials: { apiKey: "AIza-fake-replace-me" },
     isActive: true,
     isDefault: false,
-    creditCost: 1,
+    creditCost: 0,
   },
   // Image Models
   {
@@ -45,7 +45,7 @@ const DEFAULT_MODELS: readonly {
     credentials: { apiKey: "sk-fake-replace-me" },
     isActive: true,
     isDefault: true,
-    creditCost: 1,
+    creditCost: 8,
   },
   {
     label: "Gemini 3 Pro Image",
@@ -55,7 +55,7 @@ const DEFAULT_MODELS: readonly {
     credentials: { apiKey: "AIza-fake-replace-me" },
     isActive: true,
     isDefault: false,
-    creditCost: 1,
+    creditCost: 8,
   },
   // Video Models
   {
@@ -66,7 +66,7 @@ const DEFAULT_MODELS: readonly {
     credentials: { apiKey: "fal-fake-replace-me" },
     isActive: true,
     isDefault: true,
-    creditCost: 5,
+    creditCost: 50,
   },
 ];
 

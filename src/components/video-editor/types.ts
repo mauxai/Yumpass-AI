@@ -44,6 +44,7 @@ export interface EditClipItem {
   volume?: number;
   isImage?: boolean;
   uploading?: boolean;
+  uploadError?: string;
 }
 
 export interface TextOverlayItem {

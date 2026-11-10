@@ -29,30 +29,17 @@ export async function GET(req: Request) {
     }
 
     const todayUtc = getUtcMidnightToday();
-    const { amount: dailyQuota } = await getDailyCreditConfig();
 
-    // Mass atomic reset for all users whose last reset was before today's 00:00:00 UTC
+    // Advance daily reset mark for all users whose last reset was before today's 00:00:00 UTC.
+    // Crucial: We do NOT reset creditsUsed to 0 so purchased/trial studio credits are never wiped out.
     const result = await prisma.user.updateMany({
       where: {
         creditsResetAt: { lt: todayUtc },
       },
       data: {
-        creditsUsed: 0,
         creditsResetAt: new Date(),
       },
     });
-
-    if (dailyQuota > 0) {
-      await prisma.user.updateMany({
-        where: {
-          creditsTotal: { lt: dailyQuota },
-          planId: null,
-        },
-        data: {
-          creditsTotal: dailyQuota,
-        },
-      });
-    }
 
     console.log(`[cron/daily-credits] Daily reset executed. Reset count: ${result.count}`);
 

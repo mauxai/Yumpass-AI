@@ -29,18 +29,6 @@ export async function POST(req: Request) {
     const userId = await requireUserId(req);
     if (!userId) return unauthorized();
 
-    // 1. Quota & User verification
-    const quota = await checkUserQuota(userId);
-    if (!quota.allowed || !quota.user) {
-      return NextResponse.json(
-        {
-          error: quota.error || "Credit quota exhausted. Please upgrade your plan to continue.",
-          code: "QUOTA_EXHAUSTED",
-        },
-        { status: 402 },
-      );
-    }
-
     const body = await req.json().catch(() => ({}));
     const parsed = chatRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -54,6 +42,19 @@ export async function POST(req: Request) {
       attachmentIds = [],
       regenerateMessageId,
     } = parsed.data;
+
+    // 1. Quota & User verification (Token-based daily allowance)
+    const estimatedInputTokens = Math.ceil(message.length / 3.8);
+    const quota = await checkUserQuota(userId, estimatedInputTokens);
+    if (!quota.allowed || !quota.user) {
+      return NextResponse.json(
+        {
+          error: quota.error || "Daily chat token limit reached. Please upgrade your plan to continue.",
+          code: quota.code || "CHAT_TOKEN_LIMIT_REACHED",
+        },
+        { status: 402 },
+      );
+    }
 
     // 2. Ensure or create conversation
     let conversationId = parsed.data.conversationId;
@@ -265,7 +266,9 @@ export async function POST(req: Request) {
           // If client aborted mid-stream, save partial and finish
           if (req.signal.aborted) {
             if (fullResponseText.trim().length > 0) {
-              const tokensUsed = Math.ceil(fullResponseText.length / 3.8);
+              const outputTokens = Math.ceil(fullResponseText.length / 3.8);
+              const inputTokens = estimatedInputTokens;
+              const tokensUsed = inputTokens + outputTokens;
               const assistantMessage = await prisma.message.create({
                 data: {
                   conversationId: conversationId!,
@@ -280,8 +283,10 @@ export async function POST(req: Request) {
                 assistantMessageId: assistantMessage.id,
                 conversationId: conversationId!,
                 tokensUsed,
+                inputTokens,
+                outputTokens,
                 citations: citationsList,
-                creditsDeduction: 1,
+                creditsDeduction: 0,
               }).catch(() => {});
             }
             return;
@@ -304,8 +309,10 @@ export async function POST(req: Request) {
           }
 
           // 8. Extract token usage
-          const usage = await result.usage;
-          const tokensUsed = usage?.totalTokens || Math.ceil(fullResponseText.length / 3.8);
+          const usage: any = await result.usage;
+          const outputTokens = usage?.completionTokens || usage?.outputTokens || Math.ceil(fullResponseText.length / 3.8);
+          const inputTokens = usage?.promptTokens || usage?.inputTokens || estimatedInputTokens;
+          const tokensUsed = usage?.totalTokens || (inputTokens + outputTokens);
 
           // 9. Save assistant response to DB
           const assistantMessage = await prisma.message.create({
@@ -319,13 +326,15 @@ export async function POST(req: Request) {
           });
 
           // 10. Record usage and credit accounting
-          const { creditsRemaining } = await recordChatUsage({
+          const { creditsRemaining, quotaWarning } = await recordChatUsage({
             userId,
             assistantMessageId: assistantMessage.id,
             conversationId: conversationId!,
             tokensUsed,
+            inputTokens,
+            outputTokens,
             citations: citationsList,
-            creditsDeduction: 1,
+            creditsDeduction: 0,
           });
 
           controller.enqueue(
@@ -335,6 +344,10 @@ export async function POST(req: Request) {
               conversationId: conversationId!,
               tokensUsed,
               creditsRemaining,
+              quotaWarning,
+              quotaWarningMessage: quotaWarning
+                ? "You've used over 90% of your daily chat allowance. Upgrade your plan for higher daily limits and studio credits."
+                : undefined,
             }),
           );
         } catch (err: unknown) {
@@ -421,13 +434,15 @@ function createMockStreamResponse(params: {
         },
       });
 
-      const { creditsRemaining } = await recordChatUsage({
+      const { creditsRemaining, quotaWarning } = await recordChatUsage({
         userId: params.userId,
         assistantMessageId: assistantMessage.id,
         conversationId: params.conversationId,
         tokensUsed: 15,
+        inputTokens: 5,
+        outputTokens: 10,
         citations,
-        creditsDeduction: 1,
+        creditsDeduction: 0,
       });
 
       controller.enqueue(
@@ -437,6 +452,10 @@ function createMockStreamResponse(params: {
           conversationId: params.conversationId,
           tokensUsed: 15,
           creditsRemaining,
+          quotaWarning,
+          quotaWarningMessage: quotaWarning
+            ? "You've used over 90% of your daily chat allowance. Upgrade your plan for higher daily limits and studio credits."
+            : undefined,
         }),
       );
       controller.close();

@@ -2,43 +2,49 @@ import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs/promises";
 import { randomUUID } from "crypto";
-import { requireUserId } from "@/lib/auth-helpers";
+import { requireAuthUserOrAdmin } from "@/lib/auth-helpers";
 import { getStorageConfig } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_MEDIA_BYTES = 100 * 1024 * 1024; // 100 MB
 
-const ALLOWED_VIDEO_EXTS = ["mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
+const IMAGE_EXTS = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"];
+const AUDIO_EXTS = ["mp3", "wav", "m4a", "aac", "ogg", "flac"];
+const VIDEO_EXTS = ["mp4", "mov", "webm", "m4v", "avi", "mkv", "ogv", "3gp"];
+const ALLOWED_MEDIA_EXTS = [...VIDEO_EXTS, ...AUDIO_EXTS, ...IMAGE_EXTS];
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = await requireUserId(req);
-    if (!userId) {
+    const authResult = await requireAuthUserOrAdmin(req);
+    if (!authResult) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const mediaType = (formData.get("type") as string) || "video"; // "video" or "audio"
+    const mediaType = (formData.get("type") as string) || "video"; // "video", "audio", or "image"
 
     if (!file) {
       return NextResponse.json({ error: "No media file provided." }, { status: 400 });
     }
 
-    if (file.size > MAX_VIDEO_BYTES) {
+    if (file.size > MAX_MEDIA_BYTES) {
       return NextResponse.json({ error: "File exceeds the 100 MB size limit." }, { status: 400 });
     }
 
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!ALLOWED_VIDEO_EXTS.includes(ext)) {
+    if (!ALLOWED_MEDIA_EXTS.includes(ext)) {
       return NextResponse.json(
-        { error: `Unsupported file extension (.${ext}). Supported: ${ALLOWED_VIDEO_EXTS.join(", ")}` },
+        { error: `Unsupported file extension (.${ext}). Supported: ${ALLOWED_MEDIA_EXTS.join(", ")}` },
         { status: 400 }
       );
     }
 
-    const folder = mediaType === "audio" ? "audios" : "videos";
+    const isImg = mediaType === "image" || IMAGE_EXTS.includes(ext);
+    const isAud = mediaType === "audio" || AUDIO_EXTS.includes(ext);
+    const folder = isAud ? "audios" : isImg ? "images" : "videos";
+
     const filename = `${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
@@ -53,7 +59,13 @@ export async function POST(req: NextRequest) {
         ...(cfg.endpoint ? { endpoint: cfg.endpoint } : {}),
       });
 
-      const mimeType = file.type || (mediaType === "audio" ? `audio/${ext}` : `video/${ext}`);
+      const mimeType =
+        file.type ||
+        (isImg
+          ? `image/${ext === "jpg" ? "jpeg" : ext}`
+          : isAud
+          ? `audio/${ext}`
+          : `video/${ext}`);
       const key = `uploads/${folder}/${filename}`;
 
       await client.send(
@@ -82,6 +94,7 @@ export async function POST(req: NextRequest) {
       url: publicUrl,
       filename: file.name,
       size: file.size,
+      mediaType: isImg ? "image" : isAud ? "audio" : "video",
     });
   } catch (error: any) {
     console.error("Media upload error:", error);
